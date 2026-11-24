@@ -254,6 +254,18 @@ const (
 	PanStop  PanDir = 0x03
 )
 
+func (d PanDir) String() string {
+	switch d {
+	case PanLeft:
+		return "left"
+	case PanRight:
+		return "right"
+	case PanStop:
+		return "stop"
+	}
+	return fmt.Sprintf("PanDir(0x%02X)", byte(d))
+}
+
 // TiltDir is the tilt component of a pan/tilt drive.
 type TiltDir byte
 
@@ -262,6 +274,18 @@ const (
 	TiltDown TiltDir = 0x02
 	TiltStop TiltDir = 0x03
 )
+
+func (d TiltDir) String() string {
+	switch d {
+	case TiltUp:
+		return "up"
+	case TiltDown:
+		return "down"
+	case TiltStop:
+		return "stop"
+	}
+	return fmt.Sprintf("TiltDir(0x%02X)", byte(d))
+}
 
 // Direction is a combined pan/tilt drive direction.
 type Direction int

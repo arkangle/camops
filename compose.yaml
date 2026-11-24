@@ -1,0 +1,23 @@
+services:
+  camera1:
+    build: .
+    image: camera-control/camemu:latest
+    restart: unless-stopped
+    environment:
+      CAMEMU_NAME: "Virtual Camera 1"
+      CAMEMU_ADDR: "1"
+      # CAMEMU_LATENCY: "200ms"   # delay command completions to mimic motion
+    ports:
+      - "52381:52381/udp"   # VISCA over IP (Sony framing)
+      - "1259:1259/udp"     # raw VISCA over UDP
+      - "8080:8080"         # web UI: http://localhost:8080
+
+  # A second virtual camera on shifted host ports:
+  # camera2:
+  #   image: camera-control/camemu:latest
+  #   environment:
+  #     CAMEMU_NAME: "Virtual Camera 2"
+  #   ports:
+  #     - "52382:52381/udp"
+  #     - "1260:1259/udp"
+  #     - "8081:8080"

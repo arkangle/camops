@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"strings"
 	"sync"
 	"time"
 )
@@ -182,7 +183,7 @@ func controlError(payload []byte) error {
 // seq are ignored; control replies are always passed to handle.
 func (c *Client) roundTrip(ctx context.Context, pkt []byte, seq uint32, handle replyHandler) ([]byte, error) {
 	for attempt := 0; attempt <= c.opt.Retries; attempt++ {
-		if err := ctx.Err(); err != nil {
+		if err := ctxErr(ctx); err != nil {
 			return nil, err
 		}
 		c.dump(">", pkt)
@@ -227,16 +228,67 @@ func (c *Client) roundTrip(ctx context.Context, pkt []byte, seq uint32, handle r
 			}
 		}
 	}
-	if err := ctx.Err(); err != nil {
+	if err := ctxErr(ctx); err != nil {
 		return nil, err
 	}
 	return nil, ErrTimeout
 }
 
-func (c *Client) dump(dir string, b []byte) {
-	if c.opt.Debug != nil {
-		fmt.Fprintf(c.opt.Debug, "%s % X\n", dir, b)
+// ctxErr is ctx.Err(), but also reports DeadlineExceeded once the deadline
+// has passed even if the context's own timer has not fired yet.
+func ctxErr(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
 	}
+	if d, ok := ctx.Deadline(); ok && !time.Now().Before(d) {
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
+func (c *Client) dump(dir string, b []byte) {
+	if c.opt.Debug == nil {
+		return
+	}
+	fmt.Fprintf(c.opt.Debug, "%s % X  %s\n", dir, b, Describe(c.opt.Framing, dir == ">", b))
+}
+
+// Describe returns a human-readable description of a packet as seen on the
+// wire in the given framing. outbound selects request vs reply decoding.
+func Describe(f Framing, outbound bool, pkt []byte) string {
+	prefix, payload := "", pkt
+	if f == FramingIP {
+		pt, seq, p, err := DecodeIP(pkt)
+		if err != nil {
+			return err.Error()
+		}
+		prefix, payload = fmt.Sprintf("[%s seq=%d] ", pt, seq), p
+		switch pt {
+		case PayloadControlCommand:
+			if len(p) == 1 && p[0] == 0x01 {
+				return prefix + "reset sequence number"
+			}
+			return prefix + fmt.Sprintf("control % X", p)
+		case PayloadControlReply:
+			if err := controlError(p); err != nil {
+				return prefix + err.Error()
+			}
+			return prefix + "ok"
+		}
+	}
+	if !outbound {
+		return prefix + DescribeReply(payload)
+	}
+	parts := []string{}
+	for _, m := range splitMessages(payload) {
+		r, err := ParseRequest(m)
+		if err != nil {
+			parts = append(parts, err.Error())
+			continue
+		}
+		parts = append(parts, r.String())
+	}
+	return prefix + strings.Join(parts, "; ")
 }
 
 // ---- Typed inquiries ----

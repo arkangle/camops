@@ -1,6 +1,8 @@
 services:
   camera1:
-    build: .
+    build:
+      context: .
+      dockerfile: docker/camemu/Dockerfile
     image: camera-control/camemu:latest
     restart: unless-stopped
     environment:

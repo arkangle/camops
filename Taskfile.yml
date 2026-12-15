@@ -8,7 +8,10 @@ version: '3'
 #   task down
 
 vars:
+  SRC: src
   BIN: bin/camctl
+  EMU_BIN: bin/camemu
+  CAMCTL: go run ./cmd/camctl/main.go   # run from src/ (module root)
 
 env:
   CAMCTL_HOST: '{{.CAMCTL_HOST | default "127.0.0.1"}}'
@@ -48,94 +51,135 @@ tasks:
     cmds:
       - docker compose ps
 
-  # ---- camctl ---------------------------------------------------------------
+  # ---- go (src/) ------------------------------------------------------------
 
   build:
     desc: Build the camctl binary into bin/
+    dir: '{{.SRC}}'
     sources:
       - go.mod
       - go.sum
       - cmd/camctl/**/*.go
-      - internal/**/*.go
+      - internal/**/*
     generates:
-      - '{{.BIN}}'
+      - '../{{.BIN}}'
     cmds:
-      - go build -o {{.BIN}} ./cmd/camctl
+      - go build -o ../{{.BIN}} ./cmd/camctl
+
+  build:camemu:
+    desc: Build the camemu emulator binary into bin/ (for running without Docker)
+    dir: '{{.SRC}}'
+    sources:
+      - go.mod
+      - go.sum
+      - cmd/camemu/**/*.go
+      - internal/**/*
+    generates:
+      - '../{{.EMU_BIN}}'
+    cmds:
+      - go build -o ../{{.EMU_BIN}} ./cmd/camemu
+
+  emu:
+    desc: 'Run the emulator locally without Docker, e.g. task emu -- -latency 200ms'
+    deps: [build:camemu]
+    cmds:
+      - ./{{.EMU_BIN}} {{.CLI_ARGS}}
+
+  test:
+    desc: Run the Go tests
+    dir: '{{.SRC}}'
+    cmds:
+      - go test ./... {{.CLI_ARGS}}
+
+  vet:
+    desc: Run go vet
+    dir: '{{.SRC}}'
+    cmds:
+      - go vet ./...
+
+  tidy:
+    desc: Run go mod tidy
+    dir: '{{.SRC}}'
+    cmds:
+      - go mod tidy
+
+  # ---- camctl (run from source via go run) ----------------------------------
 
   cli:
     desc: 'Run camctl against the Docker camera, e.g. task cli -- pt up --for 500ms'
-    deps: [build]
+    dir: '{{.SRC}}'
     cmds:
-      - ./{{.BIN}} {{.CLI_ARGS}}
+      - '{{.CAMCTL}} {{.CLI_ARGS}}'
 
   cli:raw:
     desc: 'Run camctl over raw VISCA (udp/1259), e.g. task cli:raw -- power status'
-    deps: [build]
+    dir: '{{.SRC}}'
     cmds:
-      - ./{{.BIN}} --framing raw {{.CLI_ARGS}}
+      - '{{.CAMCTL}} --framing raw {{.CLI_ARGS}}'
 
   help:
     desc: Show camctl help
-    deps: [build]
+    dir: '{{.SRC}}'
     cmds:
-      - ./{{.BIN}} --help
+      - '{{.CAMCTL}} --help'
 
   # ---- shortcuts ------------------------------------------------------------
 
   status:
     desc: Query power, zoom, focus and pan/tilt state
-    deps: [build]
+    dir: '{{.SRC}}'
     cmds:
-      - ./{{.BIN}} power status
-      - ./{{.BIN}} zoom position
-      - ./{{.BIN}} focus mode get
-      - ./{{.BIN}} focus position
-      - ./{{.BIN}} pt position
+      - '{{.CAMCTL}} power status'
+      - '{{.CAMCTL}} zoom position'
+      - '{{.CAMCTL}} focus mode get'
+      - '{{.CAMCTL}} focus position'
+      - '{{.CAMCTL}} pt position'
 
   power:on:
     desc: Power the camera on
-    deps: [build]
+    dir: '{{.SRC}}'
     cmds:
-      - ./{{.BIN}} power on
+      - '{{.CAMCTL}} power on'
 
   power:off:
     desc: Put the camera in standby
-    deps: [build]
+    dir: '{{.SRC}}'
     cmds:
-      - ./{{.BIN}} power off
+      - '{{.CAMCTL}} power off'
 
   home:
     desc: Move pan/tilt to home
-    deps: [build]
+    dir: '{{.SRC}}'
     cmds:
-      - ./{{.BIN}} pt home
+      - '{{.CAMCTL}} pt home'
 
   preset:recall:
     desc: 'Recall a preset, e.g. task preset:recall N=2'
-    deps: [build]
+    dir: '{{.SRC}}'
     requires:
       vars: [N]
     cmds:
-      - ./{{.BIN}} preset recall {{.N}}
+      - '{{.CAMCTL}} preset recall {{.N}}'
 
   preset:set:
     desc: 'Store the current position as a preset, e.g. task preset:set N=2'
-    deps: [build]
+    dir: '{{.SRC}}'
     requires:
       vars: [N]
     cmds:
-      - ./{{.BIN}} preset set {{.N}}
+      - '{{.CAMCTL}} preset set {{.N}}'
 
   smoke:
     desc: Start the emulator and exercise a range of commands against it
-    deps: [up, build]
+    dir: '{{.SRC}}'
+    deps: [up]
     cmds:
-      - ./{{.BIN}} power on
-      - ./{{.BIN}} zoom tele --for 300ms
-      - ./{{.BIN}} focus mode get
-      - ./{{.BIN}} pt home
-      - ./{{.BIN}} pt up --for 300ms
-      - ./{{.BIN}} preset set 1
-      - ./{{.BIN}} preset recall 1
-      - ./{{.BIN}} --framing raw power status
-      - ./{{.BIN}} --json zoom position
+      - '{{.CAMCTL}} power on'
+      - '{{.CAMCTL}} zoom tele --for 300ms'
+      - '{{.CAMCTL}} focus mode get'
+      - '{{.CAMCTL}} pt home'
+      - '{{.CAMCTL}} pt up --for 300ms'
+      - '{{.CAMCTL}} preset set 1'
+      - '{{.CAMCTL}} preset recall 1'
+      - '{{.CAMCTL}} --framing raw power status'
+      - '{{.CAMCTL}} --json zoom position'

@@ -3,3 +3,5 @@
 camctl
 camemu
 *.test
+bin
+.task

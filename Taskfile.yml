@@ -1,0 +1,141 @@
+version: '3'
+
+# Run the virtual camera (camemu) in Docker and drive it with camctl from the host.
+#
+#   task up                         # start the emulator
+#   task cli -- zoom tele --for 1s  # run any camctl command against it
+#   task status                     # query common camera state
+#   task down
+
+vars:
+  BIN: bin/camctl
+
+env:
+  CAMCTL_HOST: '{{.CAMCTL_HOST | default "127.0.0.1"}}'
+
+tasks:
+  default:
+    cmds:
+      - task --list
+    silent: true
+
+  # ---- emulator (docker) ----------------------------------------------------
+
+  up:
+    desc: Build and start the virtual camera in Docker
+    cmds:
+      - docker compose up -d --build
+      - echo "Web UI at http://localhost:8080"
+    silent: true
+
+  down:
+    desc: Stop and remove the virtual camera
+    cmds:
+      - docker compose down
+
+  restart:
+    desc: Restart the virtual camera (resets its state)
+    cmds:
+      - docker compose restart
+
+  logs:
+    desc: Follow the emulator's decoded-request log
+    cmds:
+      - docker compose logs -f
+
+  ps:
+    desc: Show emulator container status
+    cmds:
+      - docker compose ps
+
+  # ---- camctl ---------------------------------------------------------------
+
+  build:
+    desc: Build the camctl binary into bin/
+    sources:
+      - go.mod
+      - go.sum
+      - cmd/camctl/**/*.go
+      - internal/**/*.go
+    generates:
+      - '{{.BIN}}'
+    cmds:
+      - go build -o {{.BIN}} ./cmd/camctl
+
+  cli:
+    desc: 'Run camctl against the Docker camera, e.g. task cli -- pt up --for 500ms'
+    deps: [build]
+    cmds:
+      - ./{{.BIN}} {{.CLI_ARGS}}
+
+  cli:raw:
+    desc: 'Run camctl over raw VISCA (udp/1259), e.g. task cli:raw -- power status'
+    deps: [build]
+    cmds:
+      - ./{{.BIN}} --framing raw {{.CLI_ARGS}}
+
+  help:
+    desc: Show camctl help
+    deps: [build]
+    cmds:
+      - ./{{.BIN}} --help
+
+  # ---- shortcuts ------------------------------------------------------------
+
+  status:
+    desc: Query power, zoom, focus and pan/tilt state
+    deps: [build]
+    cmds:
+      - ./{{.BIN}} power status
+      - ./{{.BIN}} zoom position
+      - ./{{.BIN}} focus mode get
+      - ./{{.BIN}} focus position
+      - ./{{.BIN}} pt position
+
+  power:on:
+    desc: Power the camera on
+    deps: [build]
+    cmds:
+      - ./{{.BIN}} power on
+
+  power:off:
+    desc: Put the camera in standby
+    deps: [build]
+    cmds:
+      - ./{{.BIN}} power off
+
+  home:
+    desc: Move pan/tilt to home
+    deps: [build]
+    cmds:
+      - ./{{.BIN}} pt home
+
+  preset:recall:
+    desc: 'Recall a preset, e.g. task preset:recall N=2'
+    deps: [build]
+    requires:
+      vars: [N]
+    cmds:
+      - ./{{.BIN}} preset recall {{.N}}
+
+  preset:set:
+    desc: 'Store the current position as a preset, e.g. task preset:set N=2'
+    deps: [build]
+    requires:
+      vars: [N]
+    cmds:
+      - ./{{.BIN}} preset set {{.N}}
+
+  smoke:
+    desc: Start the emulator and exercise a range of commands against it
+    deps: [up, build]
+    cmds:
+      - ./{{.BIN}} power on
+      - ./{{.BIN}} zoom tele --for 300ms
+      - ./{{.BIN}} focus mode get
+      - ./{{.BIN}} pt home
+      - ./{{.BIN}} pt up --for 300ms
+      - ./{{.BIN}} preset set 1
+      - ./{{.BIN}} preset recall 1
+      - ./{{.BIN}} --framing raw power status
+      - ./{{.BIN}} --json zoom position

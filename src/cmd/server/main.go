@@ -6,9 +6,8 @@
 //	PORT          HTTP port (default 8080)
 //	DATABASE_URL  Postgres URL; the literal DB_HOST in it is replaced by $DB_HOST
 //	DB_HOST       database host substituted into DATABASE_URL
-//	DEBUG         true for debug logging
-//	TRACE         true for trace logging: debug plus every VISCA packet sent
-//	              to and received from cameras
+//	LOG_LEVEL     info (default), debug, or trace: debug plus every VISCA
+//	              packet sent to and received from cameras
 //
 // Migrations are not applied here: run them with goose (task migrate).
 package main
@@ -21,7 +20,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -33,12 +31,10 @@ import (
 )
 
 func main() {
-	level := slog.LevelInfo
-	if debug, _ := strconv.ParseBool(os.Getenv("DEBUG")); debug {
-		level = slog.LevelDebug
-	}
-	if trace, _ := strconv.ParseBool(os.Getenv("TRACE")); trace {
-		level = camera.LevelTrace
+	level, err := parseLogLevel(os.Getenv("LOG_LEVEL"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
 		Level:       level,
@@ -48,6 +44,20 @@ func main() {
 		logger.Error("fatal", "err", err)
 		os.Exit(1)
 	}
+}
+
+// parseLogLevel maps LOG_LEVEL (info, debug or trace; case-insensitive,
+// empty means info) to a slog level.
+func parseLogLevel(s string) (slog.Level, error) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "", "info":
+		return slog.LevelInfo, nil
+	case "debug":
+		return slog.LevelDebug, nil
+	case "trace":
+		return camera.LevelTrace, nil
+	}
+	return 0, fmt.Errorf("invalid LOG_LEVEL %q: want info, debug or trace", s)
 }
 
 // databaseURL returns DATABASE_URL with its DB_HOST placeholder replaced by
@@ -116,12 +126,12 @@ func (w *statusWriter) WriteHeader(code int) {
 	w.ResponseWriter.WriteHeader(code)
 }
 
-// logRequests logs each request's method, path, status and duration.
+// logRequests logs, at debug level, each request's method, path, status and duration.
 func logRequests(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(sw, r)
-		logger.Info("request", "method", r.Method, "path", r.URL.Path, "status", sw.status, "dur", time.Since(start).Round(time.Millisecond))
+		logger.Debug("request", "method", r.Method, "path", r.URL.Path, "status", sw.status, "dur", time.Since(start).Round(time.Millisecond))
 	})
 }

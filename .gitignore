@@ -1,2 +1,7 @@
 .task/
 bin/
+.env
+*.env
+src/tmp/
+src/internal/db/*
+!src/internal/db/db.go

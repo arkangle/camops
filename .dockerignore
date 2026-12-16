@@ -5,3 +5,5 @@ camemu
 *.test
 bin
 .task
+src/tmp
+.env

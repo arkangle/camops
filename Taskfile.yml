@@ -1,20 +1,23 @@
 version: '3'
 
-# Run the virtual camera (camemu) in Docker and drive it with camctl from the host.
+# Everything runs in docker compose: the API (app, with air live reload),
+# Postgres (db) and the virtual camera (camera1). Go, goose and sqlc run inside
+# the app container; most tasks here forward to src/Taskfile.yml there.
 #
-#   task up                         # start the emulator
-#   task cli -- zoom tele --for 1s  # run any camctl command against it
-#   task status                     # query common camera state
+#   task up                         # start app + db + camera1
+#   task migrate                    # apply database migrations
+#   task api:seed                   # register camera1 in the API as "emu"
+#   task cli -- zoom tele --for 1s  # run camctl against camera1
+#   task psql                       # database shell
 #   task down
 
 vars:
-  SRC: src
-  BIN: bin/camctl
-  EMU_BIN: bin/camemu
-  CAMCTL: go run ./cmd/camctl/main.go   # run from src/ (module root)
+  RUN: docker compose --progress quiet run --rm -T app task
+  API_URL: http://localhost:8090
 
 env:
-  CAMCTL_HOST: '{{.CAMCTL_HOST | default "127.0.0.1"}}'
+  UID:
+    sh: id -u
 
 tasks:
   default:
@@ -22,164 +25,192 @@ tasks:
       - task --list
     silent: true
 
-  # ---- emulator (docker) ----------------------------------------------------
+  # ---- stack ----------------------------------------------------------------
 
   up:
-    desc: Build and start the virtual camera in Docker
+    desc: Build and start the API (air), Postgres and the virtual camera
     cmds:
       - docker compose up -d --build
-      - echo "Web UI at http://localhost:8080"
+      - 'echo "API docs: {{.API_URL}}/docs   camera web UI: http://localhost:8080"'
     silent: true
 
   down:
-    desc: Stop and remove the virtual camera
+    desc: Stop and remove the containers (database volume is kept)
     cmds:
       - docker compose down
 
   restart:
-    desc: Restart the virtual camera (resets its state)
+    desc: Restart the containers (resets the virtual camera's state)
     cmds:
       - docker compose restart
 
   logs:
-    desc: Follow the emulator's decoded-request log
+    desc: 'Follow logs, e.g. task logs or task logs -- app'
     cmds:
-      - docker compose logs -f
+      - docker compose logs -f {{.CLI_ARGS}}
 
   ps:
-    desc: Show emulator container status
+    desc: Show container status
     cmds:
       - docker compose ps
 
-  # ---- go (src/) ------------------------------------------------------------
-
-  build:
-    desc: Build the camctl binary into bin/
-    dir: '{{.SRC}}'
-    sources:
-      - go.mod
-      - go.sum
-      - cmd/camctl/**/*.go
-      - internal/**/*
-    generates:
-      - '../{{.BIN}}'
+  shell:
+    desc: Open a shell in the app container
+    interactive: true
     cmds:
-      - go build -o ../{{.BIN}} ./cmd/camctl
+      - docker compose run --rm app ash
 
-  build:camemu:
-    desc: Build the camemu emulator binary into bin/ (for running without Docker)
-    dir: '{{.SRC}}'
-    sources:
-      - go.mod
-      - go.sum
-      - cmd/camemu/**/*.go
-      - internal/**/*
-    generates:
-      - '../{{.EMU_BIN}}'
-    cmds:
-      - go build -o ../{{.EMU_BIN}} ./cmd/camemu
+  # ---- go (in the app container) ---------------------------------------------
 
-  emu:
-    desc: 'Run the emulator locally without Docker, e.g. task emu -- -latency 200ms'
-    deps: [build:camemu]
+  gen:
+    desc: Generate code (go mod tidy + sqlc)
     cmds:
-      - ./{{.EMU_BIN}} {{.CLI_ARGS}}
+      - '{{.RUN}} gen'
+
+  sqlc:
+    desc: Regenerate the sqlc query code in src/internal/db
+    cmds:
+      - '{{.RUN}} sqlc'
+
+  tidy:
+    desc: Tidy Go module dependencies
+    cmds:
+      - '{{.RUN}} tidy'
 
   test:
-    desc: Run the Go tests
-    dir: '{{.SRC}}'
+    desc: 'Run the Go tests once, e.g. task test -- -run Control -v'
     cmds:
-      - go test ./... {{.CLI_ARGS}}
+      - '{{.RUN}} test -- {{.CLI_ARGS}}'
+
+  test:watch:
+    desc: Re-run the tests on file changes (wgo)
+    cmds:
+      - docker compose run --rm test
 
   vet:
     desc: Run go vet
-    dir: '{{.SRC}}'
     cmds:
-      - go vet ./...
+      - '{{.RUN}} vet'
 
-  tidy:
-    desc: Run go mod tidy
-    dir: '{{.SRC}}'
+  # ---- database ---------------------------------------------------------------
+
+  migrate:
+    desc: Migrate Database
     cmds:
-      - go mod tidy
+      - '{{.RUN}} migrate'
 
-  # ---- camctl (run from source via go run) ----------------------------------
+  downgrade:
+    desc: Downgrade Database (one migration)
+    cmds:
+      - '{{.RUN}} downgrade'
+
+  truncate:
+    desc: Truncate Database (roll back every migration)
+    cmds:
+      - '{{.RUN}} truncate'
+
+  refresh:
+    desc: Refresh Database (roll back everything, then migrate)
+    cmds:
+      - '{{.RUN}} refresh'
+
+  migrate:status:
+    desc: Show which migrations are applied
+    cmds:
+      - '{{.RUN}} migrate:status'
+
+  migrate:new:
+    desc: 'Create a new migration, e.g. task migrate:new NAME=add_camera_tags'
+    requires:
+      vars: [NAME]
+    cmds:
+      - '{{.RUN}} migrate:new NAME={{.NAME}}'
+
+  psql:
+    desc: 'Open psql on the database, or run one statement: task psql -- "select * from cameras"'
+    interactive: true
+    cmds:
+      - docker compose exec db sh -c 'psql -d "$POSTGRES_DB" {{if .CLI_ARGS}}-c "$0"{{end}}' {{.CLI_ARGS}}
+
+  # ---- camctl (in the app container, against camera1) -------------------------
 
   cli:
-    desc: 'Run camctl against the Docker camera, e.g. task cli -- pt up --for 500ms'
-    dir: '{{.SRC}}'
+    desc: 'Run camctl against camera1, e.g. task cli -- pt up --for 500ms'
     cmds:
-      - '{{.CAMCTL}} {{.CLI_ARGS}}'
+      - '{{.RUN}} cli -- {{.CLI_ARGS}}'
 
   cli:raw:
     desc: 'Run camctl over raw VISCA (udp/1259), e.g. task cli:raw -- power status'
-    dir: '{{.SRC}}'
     cmds:
-      - '{{.CAMCTL}} --framing raw {{.CLI_ARGS}}'
+      - '{{.RUN}} cli:raw -- {{.CLI_ARGS}}'
 
   help:
     desc: Show camctl help
-    dir: '{{.SRC}}'
     cmds:
-      - '{{.CAMCTL}} --help'
-
-  # ---- shortcuts ------------------------------------------------------------
+      - '{{.RUN}} cli -- --help'
 
   status:
-    desc: Query power, zoom, focus and pan/tilt state
-    dir: '{{.SRC}}'
+    desc: Query power, zoom, focus and pan/tilt state with camctl
     cmds:
-      - '{{.CAMCTL}} power status'
-      - '{{.CAMCTL}} zoom position'
-      - '{{.CAMCTL}} focus mode get'
-      - '{{.CAMCTL}} focus position'
-      - '{{.CAMCTL}} pt position'
+      - '{{.RUN}} status'
 
   power:on:
     desc: Power the camera on
-    dir: '{{.SRC}}'
     cmds:
-      - '{{.CAMCTL}} power on'
+      - '{{.RUN}} power:on'
 
   power:off:
     desc: Put the camera in standby
-    dir: '{{.SRC}}'
     cmds:
-      - '{{.CAMCTL}} power off'
+      - '{{.RUN}} power:off'
 
   home:
     desc: Move pan/tilt to home
-    dir: '{{.SRC}}'
     cmds:
-      - '{{.CAMCTL}} pt home'
-
-  preset:recall:
-    desc: 'Recall a preset, e.g. task preset:recall N=2'
-    dir: '{{.SRC}}'
-    requires:
-      vars: [N]
-    cmds:
-      - '{{.CAMCTL}} preset recall {{.N}}'
+      - '{{.RUN}} home'
 
   preset:set:
     desc: 'Store the current position as a preset, e.g. task preset:set N=2'
-    dir: '{{.SRC}}'
     requires:
       vars: [N]
     cmds:
-      - '{{.CAMCTL}} preset set {{.N}}'
+      - '{{.RUN}} preset:set N={{.N}}'
+
+  preset:recall:
+    desc: 'Recall a preset, e.g. task preset:recall N=2'
+    requires:
+      vars: [N]
+    cmds:
+      - '{{.RUN}} preset:recall N={{.N}}'
 
   smoke:
-    desc: Start the emulator and exercise a range of commands against it
-    dir: '{{.SRC}}'
-    deps: [up]
+    desc: Exercise a range of camctl commands against camera1
     cmds:
-      - '{{.CAMCTL}} power on'
-      - '{{.CAMCTL}} zoom tele --for 300ms'
-      - '{{.CAMCTL}} focus mode get'
-      - '{{.CAMCTL}} pt home'
-      - '{{.CAMCTL}} pt up --for 300ms'
-      - '{{.CAMCTL}} preset set 1'
-      - '{{.CAMCTL}} preset recall 1'
-      - '{{.CAMCTL}} --framing raw power status'
-      - '{{.CAMCTL}} --json zoom position'
+      - '{{.RUN}} smoke'
+
+  # ---- REST API (from the host) ----------------------------------------------
+
+  api:docs:
+    desc: Print the API docs URL
+    cmds:
+      - 'echo "{{.API_URL}}/docs   (spec: {{.API_URL}}/openapi.yaml)"'
+    silent: true
+
+  api:seed:
+    desc: Register the virtual camera (camera1) in the API as slug "emu"
+    cmds:
+      - >-
+        curl -sS -X POST {{.API_URL}}/api/v1/cameras
+        -H 'Content-Type: application/json'
+        -d '{"slug":"emu","name":"Virtual Camera 1","host":"camera1"}'
+      - echo
+    silent: true
+
+  api:status:
+    desc: 'Show live state of a camera through the API, e.g. task api:status CAM=emu'
+    vars:
+      CAM: '{{.CAM | default "emu"}}'
+    cmds:
+      - curl -sS {{.API_URL}}/api/v1/cameras/{{.CAM}}/status
+      - echo
+    silent: true

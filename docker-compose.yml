@@ -1,5 +1,62 @@
 services:
-  camera1:
+  # REST API with live reload (air). Docs: http://localhost:8090/docs
+  app:
+    stdin_open: true
+    tty: true
+    build:
+      context: ../govue/docker/app
+      args:
+        USERID: ${UID}
+    image: camera-control-app
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@DB_HOST:5432/${POSTGRES_DB}
+      - DB_HOST=${DB_HOST:-db}
+      - GOOSE_DRIVER=postgres
+      - GOOSE_DBSTRING=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      - GOOSE_MIGRATION_DIR=/opt/app/db/migrations
+      - DEBUG=${DEBUG}
+      - CAMCTL_HOST=cam-1
+    volumes:
+      - ./src:/opt/app
+      - go-data:/go/pkg
+      - go-cache:/.cache
+    ports:
+      - "8090:8080"
+    depends_on:
+      - db
+      - cam-1
+      - cam-2
+      - cam-3
+
+  test:
+    build:
+      context: ../govue/docker/app
+      args:
+        USERID: ${UID}
+    image: camera-control-app
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      - GOOSE_MIGRATION_DIR=/opt/app/db/migrations
+    volumes:
+      - ./src:/opt/app
+      - go-data:/go/pkg
+      - go-cache:/.cache
+    depends_on:
+      - db
+    command: ["tests"]
+
+  db:
+    image: postgres:19.0
+    environment:
+      - POSTGRES_PASSWORD
+      - POSTGRES_USER
+      - PGUSER=${POSTGRES_USER}
+      - POSTGRES_DB
+    volumes:
+      - pgsql-data-19:/var/lib/postgresql
+      - ./:/opt/app
+
+  cam-1:
     build:
       context: .
       dockerfile: docker/camemu/Dockerfile
@@ -8,18 +65,35 @@ services:
     environment:
       CAMEMU_NAME: "Virtual Camera 1"
       CAMEMU_ADDR: "1"
-      # CAMEMU_LATENCY: "200ms"   # delay command completions to mimic motion
+      CAMEMU_LATENCY: "200ms"
     ports:
-      - "52381:52381/udp"   # VISCA over IP (Sony framing)
-      - "1259:1259/udp"     # raw VISCA over UDP
-      - "8080:8080"         # web UI: http://localhost:8080
+      - "8081:8080"
+  cam-2:
+    build:
+      context: .
+      dockerfile: docker/camemu/Dockerfile
+    image: camera-control/camemu:latest
+    restart: unless-stopped
+    environment:
+      CAMEMU_NAME: "Virtual Camera 2"
+      CAMEMU_ADDR: "2"
+      CAMEMU_LATENCY: "200ms"
+    ports:
+      - "8082:8080"
+  cam-3:
+    build:
+      context: .
+      dockerfile: docker/camemu/Dockerfile
+    image: camera-control/camemu:latest
+    restart: unless-stopped
+    environment:
+      CAMEMU_NAME: "Virtual Camera 3"
+      CAMEMU_ADDR: "3"
+      CAMEMU_LATENCY: "200ms"
+    ports:
+      - "8083:8080"
 
-  # A second virtual camera on shifted host ports:
-  # camera2:
-  #   image: camera-control/camemu:latest
-  #   environment:
-  #     CAMEMU_NAME: "Virtual Camera 2"
-  #   ports:
-  #     - "52382:52381/udp"
-  #     - "1260:1259/udp"
-  #     - "8081:8080"
+volumes:
+  pgsql-data-19:
+  go-data:
+  go-cache:

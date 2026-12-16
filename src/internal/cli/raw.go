@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"encoding/hex"
 	"fmt"
 	"strings"
 
@@ -20,10 +19,9 @@ func newRawCmd(g *globalOpts) *cobra.Command {
 			"sent as inquiries. Any reply data is printed as hex.",
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			s := strings.NewReplacer(" ", "", ":", "", "0x", "", "0X", "").Replace(strings.Join(args, ""))
-			msg, err := hex.DecodeString(s)
+			msg, err := visca.ParseHex(strings.Join(args, ""))
 			if err != nil {
-				return fmt.Errorf("invalid hex: %w", err)
+				return err
 			}
 			vc := visca.Raw(msg)
 			if err := vc.Err(); err != nil {

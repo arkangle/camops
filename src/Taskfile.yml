@@ -1,0 +1,136 @@
+version: '3'
+
+# Runs inside the app container (src/ is mounted at /opt/app). From the host,
+# use the root Taskfile, which forwards these with `docker compose run`.
+
+vars:
+  CAMCTL: go run ./cmd/camctl/main.go
+
+tasks:
+  # ---- go -------------------------------------------------------------------
+
+  tidy:
+    desc: Tidy Go module dependencies.
+    cmds:
+      - go mod tidy
+
+  sqlc:
+    desc: Generate typed database code from sqlc/sql files
+    cmds:
+      - sqlc generate
+
+  gen:
+    desc: Generate (tidy + sqlc); air runs this before each build
+    cmds:
+      - task: tidy
+      - task: sqlc
+
+  test:
+    desc: Run the Go tests once (API tests use the <db>_test database)
+    cmds:
+      - task: sqlc
+      - go test -count=1 ./... {{.CLI_ARGS}}
+
+  vet:
+    desc: Run go vet
+    cmds:
+      - task: sqlc
+      - go vet ./...
+
+  # ---- database (goose) -----------------------------------------------------
+
+  migrate:
+    desc: Migrate Database
+    cmds:
+      - goose up
+
+  downgrade:
+    desc: Downgrade Database
+    cmds:
+      - goose down
+
+  truncate:
+    desc: Truncate Database
+    cmds:
+      - goose down-to 0
+
+  refresh:
+    desc: Refresh Database
+    cmds:
+      - goose down-to 0
+      - goose up
+
+  migrate:status:
+    desc: Show which migrations are applied
+    cmds:
+      - goose status
+
+  migrate:new:
+    desc: 'Create a new migration, e.g. task migrate:new NAME=add_camera_tags'
+    requires:
+      vars: [NAME]
+    cmds:
+      - goose create {{.NAME}} sql
+
+  # ---- camctl (CAMCTL_HOST=camera1 from the compose env) --------------------
+
+  cli:
+    desc: 'Run camctl, e.g. task cli -- pt up --for 500ms'
+    cmds:
+      - '{{.CAMCTL}} {{.CLI_ARGS}}'
+
+  cli:raw:
+    desc: 'Run camctl over raw VISCA (udp/1259), e.g. task cli:raw -- power status'
+    cmds:
+      - '{{.CAMCTL}} --framing raw {{.CLI_ARGS}}'
+
+  status:
+    desc: Query power, zoom, focus and pan/tilt state
+    cmds:
+      - '{{.CAMCTL}} power status'
+      - '{{.CAMCTL}} zoom position'
+      - '{{.CAMCTL}} focus mode get'
+      - '{{.CAMCTL}} focus position'
+      - '{{.CAMCTL}} pt position'
+
+  power:on:
+    desc: Power the camera on
+    cmds:
+      - '{{.CAMCTL}} power on'
+
+  power:off:
+    desc: Put the camera in standby
+    cmds:
+      - '{{.CAMCTL}} power off'
+
+  home:
+    desc: Move pan/tilt to home
+    cmds:
+      - '{{.CAMCTL}} pt home'
+
+  preset:set:
+    desc: 'Store the current position as a preset, e.g. task preset:set N=2'
+    requires:
+      vars: [N]
+    cmds:
+      - '{{.CAMCTL}} preset set {{.N}}'
+
+  preset:recall:
+    desc: 'Recall a preset, e.g. task preset:recall N=2'
+    requires:
+      vars: [N]
+    cmds:
+      - '{{.CAMCTL}} preset recall {{.N}}'
+
+  smoke:
+    desc: Exercise a range of camctl commands against the camera
+    cmds:
+      - '{{.CAMCTL}} power on'
+      - '{{.CAMCTL}} zoom tele --for 300ms'
+      - '{{.CAMCTL}} focus mode get'
+      - '{{.CAMCTL}} pt home'
+      - '{{.CAMCTL}} pt up --for 300ms'
+      - '{{.CAMCTL}} preset set 1'
+      - '{{.CAMCTL}} preset recall 1'
+      - '{{.CAMCTL}} --framing raw power status'
+      - '{{.CAMCTL}} --json zoom position'

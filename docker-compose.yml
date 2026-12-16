@@ -7,7 +7,7 @@ services:
       context: ../govue/docker/app
       args:
         USERID: ${UID}
-    image: camera-control-app
+    image: camops
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@DB_HOST:5432/${POSTGRES_DB}
       - DB_HOST=${DB_HOST:-db}
@@ -33,7 +33,7 @@ services:
       context: ../govue/docker/app
       args:
         USERID: ${UID}
-    image: camera-control-app
+    image: camops
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       - GOOSE_MIGRATION_DIR=/opt/app/db/migrations
@@ -60,7 +60,7 @@ services:
     build:
       context: .
       dockerfile: docker/camemu/Dockerfile
-    image: camera-control/camemu:latest
+    image: camops/camemu:latest
     restart: unless-stopped
     environment:
       CAMEMU_NAME: "Virtual Camera 1"
@@ -72,7 +72,7 @@ services:
     build:
       context: .
       dockerfile: docker/camemu/Dockerfile
-    image: camera-control/camemu:latest
+    image: camops/camemu:latest
     restart: unless-stopped
     environment:
       CAMEMU_NAME: "Virtual Camera 2"
@@ -84,7 +84,7 @@ services:
     build:
       context: .
       dockerfile: docker/camemu/Dockerfile
-    image: camera-control/camemu:latest
+    image: camops/camemu:latest
     restart: unless-stopped
     environment:
       CAMEMU_NAME: "Virtual Camera 3"

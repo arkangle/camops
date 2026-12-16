@@ -7,6 +7,8 @@
 //	DATABASE_URL  Postgres URL; the literal DB_HOST in it is replaced by $DB_HOST
 //	DB_HOST       database host substituted into DATABASE_URL
 //	DEBUG         true for debug logging
+//	TRACE         true for trace logging: debug plus every VISCA packet sent
+//	              to and received from cameras
 //
 // Migrations are not applied here: run them with goose (task migrate).
 package main
@@ -35,7 +37,13 @@ func main() {
 	if debug, _ := strconv.ParseBool(os.Getenv("DEBUG")); debug {
 		level = slog.LevelDebug
 	}
-	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
+	if trace, _ := strconv.ParseBool(os.Getenv("TRACE")); trace {
+		level = camera.LevelTrace
+	}
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		Level:       level,
+		ReplaceAttr: camera.ReplaceLevel,
+	}))
 	if err := run(logger); err != nil {
 		logger.Error("fatal", "err", err)
 		os.Exit(1)
@@ -70,7 +78,7 @@ func run(logger *slog.Logger) error {
 	}
 	logger.Info("database connected")
 
-	cams := camera.NewPool()
+	cams := camera.NewPool(logger)
 	defer cams.Close()
 
 	port := os.Getenv("PORT")

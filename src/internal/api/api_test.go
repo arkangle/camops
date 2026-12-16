@@ -126,7 +126,7 @@ func newAPI(t *testing.T) *client {
 	if _, err := dbpool.Exec(ctx, "TRUNCATE cameras RESTART IDENTITY"); err != nil {
 		t.Fatal(err)
 	}
-	pool := camera.NewPool()
+	pool := camera.NewPool(nil)
 	t.Cleanup(pool.Close)
 	ts := httptest.NewServer(api.New(dbpool, pool))
 	t.Cleanup(ts.Close)
@@ -169,21 +169,18 @@ func (c *client) addCamera(slug string, port int) {
 func TestCameraRegistry(t *testing.T) {
 	c := newAPI(t)
 	var cam api.Camera
-	c.call("POST", "/cameras", map[string]any{"slug": "stage-left", "name": "Stage left", "host": "10.0.0.5"}, 201, &cam)
-	if cam.Framing != "ip" || cam.Address != 1 || cam.TimeoutMs != 2000 || cam.Port != nil || cam.EffectivePort != 52381 {
+	c.call("POST", "/cameras", map[string]any{"slug": "stage-left", "name": "Stage left", "host": "10.0.0.5", "port": 52381}, 201, &cam)
+	if cam.Framing != "ip" || cam.Address != 1 || cam.TimeoutMs != 2000 || cam.Port != 52381 {
 		t.Errorf("defaults not applied: %+v", cam)
 	}
-	c.call("POST", "/cameras", map[string]any{"slug": "stage-left", "name": "Dup", "host": "10.0.0.6"}, 409, nil)
-	c.call("POST", "/cameras", map[string]any{"slug": "Bad Slug", "name": "x", "host": "h"}, 422, nil)
-	c.call("POST", "/cameras", map[string]any{"slug": "x", "name": "x", "host": "h", "address": 9}, 422, nil)
+	c.call("POST", "/cameras", map[string]any{"slug": "stage-left", "name": "Dup", "host": "10.0.0.6", "port": 52381}, 409, nil)
+	c.call("POST", "/cameras", map[string]any{"slug": "no-port", "name": "x", "host": "h"}, 422, nil)
+	c.call("POST", "/cameras", map[string]any{"slug": "Bad Slug", "name": "x", "host": "h", "port": 52381}, 422, nil)
+	c.call("POST", "/cameras", map[string]any{"slug": "x", "name": "x", "host": "h", "port": 52381, "address": 9}, 422, nil)
 
 	c.call("PATCH", "/cameras/stage-left", map[string]any{"slug": "stage", "port": 1259, "framing": "raw"}, 200, &cam)
-	if cam.Slug != "stage" || cam.Port == nil || *cam.Port != 1259 || cam.Framing != "raw" || cam.Name != "Stage left" {
+	if cam.Slug != "stage" || cam.Port != 1259 || cam.Framing != "raw" || cam.Name != "Stage left" {
 		t.Errorf("patch: %+v", cam)
-	}
-	c.call("PATCH", "/cameras/stage", map[string]any{"port": 0}, 200, &cam)
-	if cam.Port != nil || cam.EffectivePort != 1259 {
-		t.Errorf("port reset: %+v", cam)
 	}
 	c.call("GET", "/cameras/stage-left", nil, 404, nil)
 

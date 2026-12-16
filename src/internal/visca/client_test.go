@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -273,4 +274,32 @@ func TestContextCanceled(t *testing.T) {
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("got %v", err)
 	}
+}
+
+func TestTrace(t *testing.T) {
+	bothFramings(t, func(t *testing.T, fr Framing) {
+		cam := newFakeCamera(t, fr, func(_ int, _ PayloadType, _ []byte) [][]byte { return [][]byte{ack, done} })
+		var mu sync.Mutex
+		var got []string
+		c := cam.client(t, Options{Trace: func(outbound bool, pkt []byte) {
+			mu.Lock()
+			defer mu.Unlock()
+			dir := "<"
+			if outbound {
+				dir = ">"
+			}
+			got = append(got, dir+" "+Describe(fr, outbound, pkt))
+		}})
+		if err := c.Do(context.Background(), ZoomStop()); err != nil {
+			t.Fatal(err)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if len(got) != 3 || got[0][0] != '>' || got[1][0] != '<' || got[2][0] != '<' {
+			t.Fatalf("trace = %q, want send, ACK, completion", got)
+		}
+		if !strings.Contains(got[1], "ACK") || !strings.Contains(got[2], "completion") {
+			t.Errorf("trace replies = %q", got[1:])
+		}
+	})
 }

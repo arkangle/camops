@@ -18,6 +18,10 @@ type Options struct {
 	Timeout time.Duration // per-attempt reply timeout (default 2s)
 	Retries int           // resends after a timeout (default 0)
 	Debug   io.Writer     // if set, hex dumps of every packet are written here
+
+	// Trace, if set, is called with every packet sent (outbound) and
+	// received, exactly as on the wire.
+	Trace func(outbound bool, pkt []byte)
 }
 
 // Client talks VISCA to a single camera over UDP. It is safe for concurrent
@@ -247,6 +251,9 @@ func ctxErr(ctx context.Context) error {
 }
 
 func (c *Client) dump(dir string, b []byte) {
+	if c.opt.Trace != nil {
+		c.opt.Trace(dir == ">", b)
+	}
 	if c.opt.Debug == nil {
 		return
 	}

@@ -3,15 +3,14 @@
 package camera
 
 import (
+	"camera-control/internal/db"
+	"camera-control/internal/visca"
 	"context"
 	"errors"
 	"net"
 	"strconv"
 	"sync"
 	"time"
-
-	"camera-control/internal/db"
-	"camera-control/internal/visca"
 )
 
 // Pool caches one visca.Client per camera id. Keeping the client open
@@ -42,11 +41,7 @@ func Options(cam db.Camera) (visca.Options, error) {
 // HostPort returns the UDP address of a camera, applying the framing's default
 // port when none is stored.
 func HostPort(cam db.Camera, framing visca.Framing) string {
-	port := framing.DefaultPort()
-	if cam.Port.Valid {
-		port = int(cam.Port.Int32)
-	}
-	return net.JoinHostPort(cam.Host, strconv.Itoa(port))
+	return net.JoinHostPort(cam.Host, strconv.Itoa(int(cam.Port)))
 }
 
 // Get returns the cached client for cam, dialling it on first use. Dialling a

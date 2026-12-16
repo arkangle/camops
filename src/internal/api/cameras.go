@@ -1,6 +1,8 @@
 package api
 
 import (
+	"camera-control/internal/db"
+	"camera-control/internal/visca"
 	"context"
 	"errors"
 	"net/http"
@@ -8,39 +10,28 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgtype"
-
-	"camera-control/internal/db"
-	"camera-control/internal/visca"
 )
 
 // Camera is a registered camera.
 type Camera struct {
-	Slug          string `json:"slug" doc:"Unique URL-friendly identifier" example:"stage-left"`
-	Name          string `json:"name" doc:"Display name" example:"Stage left"`
-	Host          string `json:"host" doc:"Camera hostname or IP address" example:"192.168.1.50"`
-	Port          *int   `json:"port" doc:"UDP port; null means the framing default"`
-	EffectivePort int    `json:"effective_port" doc:"UDP port actually used" example:"52381"`
-	Framing       string `json:"framing" enum:"ip,raw" doc:"ip = Sony VISCA-over-IP, raw = plain VISCA over UDP"`
-	Address       int    `json:"address" doc:"VISCA camera address 1-7" example:"1"`
-	TimeoutMs     int    `json:"timeout_ms" doc:"Reply timeout per attempt, in milliseconds" example:"2000"`
-	Retries       int    `json:"retries" doc:"Resends after a timeout" example:"0"`
-	Description   string `json:"description" doc:"Free-form notes"`
-	CreatedAt     time.Time `json:"created_at" doc:"Creation time"`
-	UpdatedAt     time.Time `json:"updated_at" doc:"Last update time"`
+	Slug        string    `json:"slug" doc:"Unique URL-friendly identifier" example:"stage-left"`
+	Name        string    `json:"name" doc:"Display name" example:"Stage left"`
+	Host        string    `json:"host" doc:"Camera hostname or IP address" example:"192.168.1.50"`
+	Port        int32     `json:"port" doc:"UDP port"`
+	Framing     string    `json:"framing" enum:"ip,raw" doc:"ip = Sony VISCA-over-IP, raw = plain VISCA over UDP"`
+	Address     int       `json:"address" doc:"VISCA camera address 1-7" example:"1"`
+	TimeoutMs   int       `json:"timeout_ms" doc:"Reply timeout per attempt, in milliseconds" example:"2000"`
+	Retries     int       `json:"retries" doc:"Resends after a timeout" example:"0"`
+	Description string    `json:"description" doc:"Free-form notes"`
+	CreatedAt   time.Time `json:"created_at" doc:"Creation time"`
+	UpdatedAt   time.Time `json:"updated_at" doc:"Last update time"`
 }
 
 func toCamera(c db.Camera) Camera {
 	out := Camera{
-		Slug: c.Slug, Name: c.Name, Host: c.Host, Framing: c.Framing,
+		Slug: c.Slug, Name: c.Name, Host: c.Host, Framing: c.Framing, Port: c.Port,
 		Address: int(c.Address), TimeoutMs: int(c.TimeoutMs), Retries: int(c.Retries),
 		Description: c.Description, CreatedAt: c.CreatedAt.Time, UpdatedAt: c.UpdatedAt.Time,
-	}
-	f, _ := visca.ParseFraming(c.Framing)
-	out.EffectivePort = f.DefaultPort()
-	if c.Port.Valid {
-		p := int(c.Port.Int32)
-		out.Port, out.EffectivePort = &p, p
 	}
 	return out
 }
@@ -50,7 +41,7 @@ type CameraCreate struct {
 	Slug        string `json:"slug" pattern:"^[a-z0-9][a-z0-9-]{0,62}$" doc:"Unique identifier used in URLs: lowercase letters, digits and dashes" example:"stage-left"`
 	Name        string `json:"name" minLength:"1" maxLength:"200" doc:"Display name" example:"Stage left"`
 	Host        string `json:"host" minLength:"1" maxLength:"253" doc:"Camera hostname or IP address" example:"192.168.1.50"`
-	Port        int    `json:"port,omitempty" minimum:"0" maximum:"65535" doc:"UDP port; omit or 0 for the framing default (52381 ip, 1259 raw)"`
+	Port        int32  `json:"port" minimum:"0" maximum:"65535" doc:"UDP port; omit or 0 for the framing default (52381 ip, 1259 raw)"`
 	Framing     string `json:"framing,omitempty" enum:"ip,raw" default:"ip" doc:"ip = Sony VISCA-over-IP, raw = plain VISCA over UDP"`
 	Address     int    `json:"address,omitempty" minimum:"1" maximum:"7" default:"1" doc:"VISCA camera address"`
 	TimeoutMs   int    `json:"timeout_ms,omitempty" minimum:"50" maximum:"60000" default:"2000" doc:"Reply timeout per attempt, in milliseconds"`
@@ -63,16 +54,12 @@ type CameraPatch struct {
 	Slug        *string `json:"slug,omitempty" pattern:"^[a-z0-9][a-z0-9-]{0,62}$" doc:"New slug (renames the camera's URLs)"`
 	Name        *string `json:"name,omitempty" minLength:"1" maxLength:"200"`
 	Host        *string `json:"host,omitempty" minLength:"1" maxLength:"253"`
-	Port        *int    `json:"port,omitempty" minimum:"0" maximum:"65535" doc:"UDP port; 0 resets to the framing default"`
+	Port        *int32  `json:"port,omitempty" minimum:"0" maximum:"65535" doc:"UDP port; 0 resets to the framing default"`
 	Framing     *string `json:"framing,omitempty" enum:"ip,raw"`
 	Address     *int    `json:"address,omitempty" minimum:"1" maximum:"7"`
 	TimeoutMs   *int    `json:"timeout_ms,omitempty" minimum:"50" maximum:"60000"`
 	Retries     *int    `json:"retries,omitempty" minimum:"0" maximum:"10"`
 	Description *string `json:"description,omitempty" maxLength:"2000"`
-}
-
-func nullPort(p int) pgtype.Int4 {
-	return pgtype.Int4{Int32: int32(p), Valid: p != 0}
 }
 
 // dbError maps database errors (duplicate slug) to HTTP errors.
@@ -88,8 +75,10 @@ type cameraOutput struct{ Body Camera }
 
 func (s *Server) registerCameras(api huma.API) {
 	registry := func(id, method, path, summary, desc string, errs ...int) huma.Operation {
-		return huma.Operation{OperationID: id, Method: method, Path: Prefix + "/cameras" + path,
-			Tags: []string{"Cameras"}, Summary: summary, Description: desc, Errors: errs}
+		return huma.Operation{
+			OperationID: id, Method: method, Path: Prefix + "/cameras" + path,
+			Tags: []string{"Cameras"}, Summary: summary, Description: desc, Errors: errs,
+		}
 	}
 
 	huma.Register(api, registry("list-cameras", http.MethodGet, "", "List cameras", "All registered cameras, ordered by slug."),
@@ -106,12 +95,12 @@ func (s *Server) registerCameras(api huma.API) {
 		})
 
 	o := registry("create-camera", http.MethodPost, "", "Register a camera",
-		"Adds a camera. Only slug, name and host are required.", http.StatusConflict, http.StatusUnprocessableEntity)
+		"Adds a camera. Only slug, name, port, and host are required.", http.StatusConflict, http.StatusUnprocessableEntity)
 	o.DefaultStatus = http.StatusCreated
 	huma.Register(api, o, func(ctx context.Context, in *struct{ Body CameraCreate }) (*cameraOutput, error) {
 		b := in.Body
 		row, err := s.q.CreateCamera(ctx, db.CreateCameraParams{
-			Slug: b.Slug, Name: b.Name, Host: b.Host, Port: nullPort(b.Port), Framing: b.Framing,
+			Slug: b.Slug, Name: b.Name, Host: b.Host, Port: int32(b.Port), Framing: b.Framing,
 			Address: int32(b.Address), TimeoutMs: int32(b.TimeoutMs), Retries: int32(b.Retries),
 			Description: b.Description,
 		})
@@ -136,7 +125,8 @@ func (s *Server) registerCameras(api huma.API) {
 		func(ctx context.Context, in *struct {
 			SlugInput
 			Body CameraPatch
-		}) (*cameraOutput, error) {
+		},
+		) (*cameraOutput, error) {
 			row, err := s.camera(ctx, in.Slug)
 			if err != nil {
 				return nil, err
@@ -149,14 +139,12 @@ func (s *Server) registerCameras(api huma.API) {
 			set(&p.Slug, b.Slug)
 			set(&p.Name, b.Name)
 			set(&p.Host, b.Host)
+			set(&p.Port, b.Port)
 			set(&p.Framing, b.Framing)
 			set(&p.Description, b.Description)
 			setInt(&p.Address, b.Address)
 			setInt(&p.TimeoutMs, b.TimeoutMs)
 			setInt(&p.Retries, b.Retries)
-			if b.Port != nil {
-				p.Port = nullPort(*b.Port)
-			}
 			updated, err := s.q.UpdateCamera(ctx, p)
 			if err != nil {
 				return nil, dbError(err, p.Slug)

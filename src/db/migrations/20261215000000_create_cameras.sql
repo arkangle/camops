@@ -4,7 +4,7 @@ CREATE TABLE cameras (
   slug        TEXT NOT NULL UNIQUE,
   name        TEXT NOT NULL,
   host        TEXT NOT NULL,
-  port        INTEGER CHECK (port BETWEEN 1 AND 65535),  -- NULL = framing default (52381 ip / 1259 raw)
+  port        INTEGER CHECK (port BETWEEN 1 AND 65535) NOT NULL DEFAULT 52381,
   framing     TEXT NOT NULL DEFAULT 'ip' CHECK (framing IN ('ip', 'raw')),
   address     INTEGER NOT NULL DEFAULT 1 CHECK (address BETWEEN 1 AND 7),
   timeout_ms  INTEGER NOT NULL DEFAULT 2000,

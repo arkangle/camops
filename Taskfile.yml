@@ -1,13 +1,13 @@
 version: '3'
 
 # Everything runs in docker compose: the API (app, with air live reload),
-# Postgres (db) and the virtual camera (camera1). Go, goose and sqlc run inside
+# Postgres (db) and the virtual cameras (cam-1, cam-2, cam-3). Go, goose and sqlc run inside
 # the app container; most tasks here forward to src/Taskfile.yml there.
 #
-#   task up                         # start app + db + camera1
+#   task up                         # start app + db + cam-1..cam-3
 #   task migrate                    # apply database migrations
-#   task api:seed                   # register camera1 in the API as "emu"
-#   task cli -- zoom tele --for 1s  # run camctl against camera1
+#   task seed -- local              # register cam-1..cam-3 in the database
+#   task cli -- zoom tele --for 1s  # run camctl against cam-1
 #   task psql                       # database shell
 #   task down
 
@@ -99,6 +99,11 @@ tasks:
     cmds:
       - '{{.RUN}} migrate'
 
+  seed:
+    desc: 'Seed the database, e.g. task seed -- local (the cam-1..cam-3 dev cameras)'
+    cmds:
+      - '{{.RUN}} seed -- {{.CLI_ARGS}}'
+
   downgrade:
     desc: Downgrade Database (one migration)
     cmds:
@@ -132,10 +137,10 @@ tasks:
     cmds:
       - docker compose exec db sh -c 'psql -d "$POSTGRES_DB" {{if .CLI_ARGS}}-c "$0"{{end}}' {{.CLI_ARGS}}
 
-  # ---- camctl (in the app container, against camera1) -------------------------
+  # ---- camctl (in the app container, against cam-1) -------------------------
 
   cli:
-    desc: 'Run camctl against camera1, e.g. task cli -- pt up --for 500ms'
+    desc: 'Run camctl against cam-1, e.g. task cli -- pt up --for 500ms'
     cmds:
       - '{{.RUN}} cli -- {{.CLI_ARGS}}'
 
@@ -184,7 +189,7 @@ tasks:
       - '{{.RUN}} preset:recall N={{.N}}'
 
   smoke:
-    desc: Exercise a range of camctl commands against camera1
+    desc: Exercise a range of camctl commands against cam-1
     cmds:
       - '{{.RUN}} smoke'
 
@@ -196,20 +201,10 @@ tasks:
       - 'echo "{{.API_URL}}/docs   (spec: {{.API_URL}}/openapi.yaml)"'
     silent: true
 
-  api:seed:
-    desc: Register the virtual camera (camera1) in the API as slug "emu"
-    cmds:
-      - >-
-        curl -sS -X POST {{.API_URL}}/api/v1/cameras
-        -H 'Content-Type: application/json'
-        -d '{"slug":"emu","name":"Virtual Camera 1","host":"camera1"}'
-      - echo
-    silent: true
-
   api:status:
-    desc: 'Show live state of a camera through the API, e.g. task api:status CAM=emu'
+    desc: 'Show live state of a camera through the API, e.g. task api:status CAM=cam-2'
     vars:
-      CAM: '{{.CAM | default "emu"}}'
+      CAM: '{{.CAM | default "cam-1"}}'
     cmds:
       - curl -sS {{.API_URL}}/api/v1/cameras/{{.CAM}}/status
       - echo

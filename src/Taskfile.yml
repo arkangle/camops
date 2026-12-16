@@ -39,6 +39,11 @@ tasks:
 
   # ---- database (goose) -----------------------------------------------------
 
+  seed:
+    desc: 'Seed the database, e.g. task seed -- local (the cam-1..cam-3 dev cameras)'
+    cmds:
+      - go run ./cmd/seed {{.CLI_ARGS}}
+
   migrate:
     desc: Migrate Database
     cmds:
@@ -72,7 +77,7 @@ tasks:
     cmds:
       - goose create {{.NAME}} sql
 
-  # ---- camctl (CAMCTL_HOST=camera1 from the compose env) --------------------
+  # ---- camctl (CAMCTL_HOST=cam-1 from the compose env) --------------------
 
   cli:
     desc: 'Run camctl, e.g. task cli -- pt up --for 500ms'

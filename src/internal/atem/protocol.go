@@ -160,6 +160,17 @@ func CmdCut() Command { return Command{Name: "DCut", Data: make([]byte, 4)} }
 // CmdAuto runs the selected transition (mix by default) from preview to program.
 func CmdAuto() Command { return Command{Name: "DAut", Data: make([]byte, 4)} }
 
+// Mix transition rate limits, in frames.
+const (
+	MinMixRate = 1
+	MaxMixRate = 250
+)
+
+// CmdSetMixRate sets how many frames the mix transition (Auto) takes.
+func CmdSetMixRate(frames int) Command {
+	return Command{Name: "CTMx", Data: []byte{0, byte(frames), 0, 0}}
+}
+
 // ---- commands the switcher sends ----
 
 // Input is one switcher source.
@@ -183,6 +194,20 @@ func cstring(b []byte) string {
 }
 
 func putString(dst []byte, s string) { copy(dst, s) }
+
+// videoModeRates maps the switcher's video mode (VidM) to frames per second,
+// the unit transition rates count in. Interlaced modes count frames, not
+// fields. Modes not listed give 0 (unknown).
+var videoModeRates = map[byte]float64{
+	0: 29.97, 1: 25, 2: 29.97, 3: 25, // 525i59.94 / 625i50 (4:3 and 16:9)
+	4: 50, 5: 59.94, // 720p
+	6: 25, 7: 29.97, // 1080i50, 1080i59.94
+	8: 23.976, 9: 24, 10: 25, 11: 29.97, 12: 50, 13: 59.94, // 1080p
+	14: 23.976, 15: 24, 16: 25, 17: 29.97, 18: 50, 19: 59.94, // 2160p
+}
+
+// VideoMode1080p25 is the VidM mode for 1080p25.
+const VideoMode1080p25 = 10
 
 // apply updates st from one switcher command. It returns false for commands
 // it does not follow (or cannot read).
@@ -219,6 +244,16 @@ func (st *State) apply(c Command) bool {
 		}
 		st.InTransition = d[1] != 0
 		st.Position = int(binary.BigEndian.Uint16(d[4:]))
+	case "TMxP": // mix transition parameters: me u8, rate u8 (frames)
+		if len(d) < 2 || d[0] != 0 {
+			return false
+		}
+		st.MixRate = int(d[1])
+	case "VidM": // video mode: mode u8, …
+		if len(d) < 1 {
+			return false
+		}
+		st.FrameRate = videoModeRates[d[0]]
 	case "InCm": // initial state complete
 		st.initialized = true
 	default:
@@ -262,6 +297,12 @@ func cmdTransition(in bool, framesLeft, position int) Command {
 	binary.BigEndian.PutUint16(d[4:], uint16(position))
 	return Command{Name: "TrPs", Data: d}
 }
+
+func cmdMixRate(frames int) Command {
+	return Command{Name: "TMxP", Data: []byte{0, byte(frames), 0, 0}}
+}
+
+func cmdVideoMode(mode byte) Command { return Command{Name: "VidM", Data: []byte{mode, 0, 0, 0}} }
 
 func cmdInitComplete() Command { return Command{Name: "InCm", Data: make([]byte, 4)} }
 

@@ -162,3 +162,5 @@ export const atemPreview = (input: number) => post<AtemState>(`/atem/preview/${i
 export const atemProgram = (input: number) => post<AtemState>(`/atem/program/${input}`)
 export const atemCut = () => post<AtemState>('/atem/cut')
 export const atemAuto = () => post<AtemState>('/atem/auto')
+export const atemMixRate = (frames: number) =>
+  request<AtemState>('/atem/mix-rate', { method: 'PUT', body: { frames } })

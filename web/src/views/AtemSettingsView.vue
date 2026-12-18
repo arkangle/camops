@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Where the ATEM switcher is, whether camops is connected, and which camera
 // feeds each of its inputs (set on each camera's edit page).
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import PageHeader from '@arkangle/govue-web/components/PageHeader.vue'
@@ -13,8 +13,9 @@ import { Button } from '@arkangle/govue-web/ui/button'
 import { RefreshCw } from '@lucide/vue'
 import RateSelect from '@/components/RateSelect.vue'
 import { atemRate } from '@/lib/statusRate'
-import { getAtemSettings, listCameras, setAtemSettings } from '@/lib/api'
-import { atemKey, useAtem } from '@/lib/useAtem'
+import MutationError from '@arkangle/govue-web/components/MutationError.vue'
+import { atemMixRate, getAtemSettings, listCameras, setAtemSettings } from '@/lib/api'
+import { atemKey, useAtem, useAtemCommand } from '@/lib/useAtem'
 
 const queryClient = useQueryClient()
 const settings = useQuery({ queryKey: ['atem-settings'], queryFn: getAtemSettings })
@@ -38,6 +39,26 @@ const save = useMutation({
 })
 
 const d = computed(() => atem.data.value)
+
+// Auto transition length, entered in frames (what the switcher counts in),
+// with the approximate seconds shown when the video mode's frame rate is known.
+const fps = computed(() => d.value?.frame_rate ?? 0)
+const seconds = (frames: number) => (fps.value ? `${+(frames / fps.value).toFixed(2)}s` : '')
+const rateInput = ref('')
+watch(
+  () => d.value?.mix_rate,
+  (rate) => {
+    if (rate) rateInput.value = String(rate)
+  },
+  { immediate: true },
+)
+const rateFrames = computed(() => {
+  const v = Number(rateInput.value)
+  return String(rateInput.value).trim() && Number.isInteger(v) ? v : 0
+})
+const rateValid = computed(() => rateFrames.value >= 1 && rateFrames.value <= 250)
+const rateCmd = useAtemCommand()
+const saveRate = () => rateValid.value && rateCmd.run(() => atemMixRate(rateFrames.value))
 const cameraName = (slug: string | null) => cameras.data.value?.find((c) => c.slug === slug)?.name
 // Cameras given an input the switcher doesn't have.
 const unmatched = computed(() =>
@@ -71,6 +92,22 @@ const unmatched = computed(() =>
       </div>
     </EntryForm>
 
+    <Card v-if="d?.connected">
+      <h3 class="text-sm font-semibold">Auto transition</h3>
+      <form class="flex flex-wrap items-end gap-3" @submit.prevent="saveRate">
+        <FormField label="Length (frames)">
+          <Input v-model="rateInput" type="number" min="1" max="250" step="1" class="w-32" />
+        </FormField>
+        <span class="muted pb-2 text-sm">
+          <template v-if="rateValid"><template v-if="fps">≈ {{ seconds(rateFrames) }} at {{ +fps.toFixed(2) }} fps</template></template>
+          <span v-else class="error">1–250 frames</span>
+        </span>
+        <Button type="submit" :disabled="!rateValid || rateCmd.busy.value || rateFrames === d.mix_rate">Save</Button>
+      </form>
+      <p class="muted text-xs">How long Auto's mix takes, the same as Rate on the switcher.</p>
+      <MutationError v-if="rateCmd.error.value" :error="rateCmd.error.value" fallback="Could not set the transition length." />
+    </Card>
+
     <Card>
       <div class="flex flex-wrap items-center gap-2">
         <h3 class="text-sm font-semibold">Connection</h3>
@@ -78,7 +115,10 @@ const unmatched = computed(() =>
           class="size-2 rounded-full"
           :class="d?.connected ? 'bg-success' : d?.configured ? 'bg-destructive' : 'bg-muted'"
         />
-        <span v-if="d?.connected" class="text-sm">Connected to {{ d.product }} at {{ d.address }}</span>
+        <span v-if="d?.connected" class="text-sm">
+          Connected to {{ d.product }} at {{ d.address }}
+          <span class="muted">· Auto: {{ d.mix_rate }} frames<template v-if="fps"> ({{ seconds(d.mix_rate) }})</template></span>
+        </span>
         <span v-else-if="d?.configured" class="text-sm">
           Not connected to {{ d.address }}: retrying. Check the address and that the switcher is on the network.
         </span>

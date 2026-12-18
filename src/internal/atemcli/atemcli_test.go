@@ -69,6 +69,18 @@ func TestAtemctl(t *testing.T) {
 	if s := e.Snapshot(); s.Program != 1 || s.Preview != 1000 {
 		t.Fatalf("emulator state %+v", s)
 	}
+	if out, err = run(t, addr, "rate", "12"); err != nil || !strings.Contains(out, "auto: 12 frames (0.48s)") {
+		t.Fatalf("rate 12: %v\n%s", err, out)
+	}
+	if out, err = run(t, addr, "rate"); err != nil || !strings.Contains(out, "auto: 12 frames") {
+		t.Fatalf("rate: %v\n%s", err, out)
+	}
+	if _, err = run(t, addr, "rate", "0"); err == nil {
+		t.Fatal("rate 0 accepted")
+	}
+	if s := e.Snapshot(); s.MixRate != 12 {
+		t.Fatalf("emulator mix rate %d", s.MixRate)
+	}
 	if out, err = run(t, addr, "--json", "status"); err != nil || !strings.Contains(out, `"program":1,`) {
 		t.Fatalf("json status: %v\n%s", err, out)
 	}

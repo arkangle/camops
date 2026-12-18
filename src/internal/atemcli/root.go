@@ -61,6 +61,7 @@ func NewRootCmd() *cobra.Command {
 		newProgramCmd(g),
 		newCutCmd(g),
 		newAutoCmd(g),
+		newRateCmd(g),
 		newWatchCmd(g),
 	)
 	return root
@@ -140,13 +141,15 @@ type statusJSON struct {
 	Preview      int          `json:"preview"`
 	InTransition bool         `json:"in_transition"`
 	Position     int          `json:"position"`
+	MixRate      int          `json:"mix_rate"`
+	FrameRate    float64      `json:"frame_rate"`
 	Inputs       []atem.Input `json:"inputs"`
 }
 
 // printStatus prints program/preview (and with inputs, the input list).
 func (g *globalOpts) printStatus(w io.Writer, st atem.State, inputs bool) error {
 	if g.json {
-		return json.NewEncoder(w).Encode(statusJSON{st.Product, st.Program, st.Preview, st.InTransition, st.Position, st.Inputs})
+		return json.NewEncoder(w).Encode(statusJSON{st.Product, st.Program, st.Preview, st.InTransition, st.Position, st.MixRate, st.FrameRate, st.Inputs})
 	}
 	if st.Product != "" {
 		fmt.Fprintf(w, "product: %s\n", st.Product)
@@ -157,10 +160,20 @@ func (g *globalOpts) printStatus(w io.Writer, st atem.State, inputs bool) error 
 		fmt.Fprintf(w, "transition: %d%%\n", st.Position/100)
 	}
 	if inputs {
+		fmt.Fprintf(w, "auto: %s\n", mixRate(st))
 		fmt.Fprintln(w, "inputs:")
 		printInputs(w, st, "  ")
 	}
 	return nil
+}
+
+// mixRate describes the mix transition length, e.g. "25 frames (1.00s)".
+func mixRate(st atem.State) string {
+	s := fmt.Sprintf("%d frames", st.MixRate)
+	if st.FrameRate > 0 {
+		s += fmt.Sprintf(" (%.2fs)", float64(st.MixRate)/st.FrameRate)
+	}
+	return s
 }
 
 func printInputs(w io.Writer, st atem.State, indent string) {

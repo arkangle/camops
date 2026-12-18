@@ -151,4 +151,8 @@ export interface AtemState {
   in_transition: boolean
   /** 0-10000 while in_transition. */
   position: number
+  /** Mix transition (Auto) length in frames. */
+  mix_rate: number
+  /** Frames per second of the switcher's video mode; 0 if unknown. */
+  frame_rate: number
 }

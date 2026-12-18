@@ -21,7 +21,9 @@ type State struct {
 	Program      int
 	Preview      int
 	InTransition bool
-	Position     int // transition position 0-10000 while InTransition
+	Position     int     // transition position 0-10000 while InTransition
+	MixRate      int     // mix transition (Auto) length in frames
+	FrameRate    float64 // frames per second of the video mode; 0 if unknown
 
 	initialized bool
 }
@@ -356,6 +358,14 @@ func (c *Client) Send(ctx context.Context, cmds ...Command) error {
 // SetPreview selects the preview input.
 func (c *Client) SetPreview(ctx context.Context, input int) error {
 	return c.Send(ctx, CmdSetPreview(input))
+}
+
+// SetMixRate sets the mix transition (Auto) length in frames.
+func (c *Client) SetMixRate(ctx context.Context, frames int) error {
+	if frames < MinMixRate || frames > MaxMixRate {
+		return fmt.Errorf("atem: mix rate %d out of range %d-%d", frames, MinMixRate, MaxMixRate)
+	}
+	return c.Send(ctx, CmdSetMixRate(frames))
 }
 
 // SetProgram puts an input on program directly.

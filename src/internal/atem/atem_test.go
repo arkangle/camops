@@ -46,15 +46,20 @@ func TestCommands(t *testing.T) {
 	var st State
 	for _, c := range []Command{
 		cmdProduct("ATEM Mini Pro"), cmdInput(Input{1, "Camera 1", "CAM1"}), cmdInput(Input{1, "Pulpit", "PULP"}),
-		cmdProgram(1), cmdPreview(2), cmdTransition(true, 10, 5000), cmdInitComplete(),
+		cmdProgram(1), cmdPreview(2), cmdTransition(true, 10, 5000), cmdMixRate(30), cmdVideoMode(VideoMode1080p25),
+		cmdInitComplete(),
 	} {
 		if !st.apply(c) {
 			t.Errorf("%s not applied", c.Name)
 		}
 	}
 	if st.Product != "ATEM Mini Pro" || len(st.Inputs) != 1 || st.Inputs[0].Name != "Pulpit" ||
-		st.Program != 1 || st.Preview != 2 || !st.InTransition || st.Position != 5000 || !st.initialized {
+		st.Program != 1 || st.Preview != 2 || !st.InTransition || st.Position != 5000 || !st.initialized ||
+		st.MixRate != 30 || st.FrameRate != 25 {
 		t.Fatalf("state %+v", st)
+	}
+	if got := EncodeCommands(CmdSetMixRate(50)); !bytes.Equal(got, []byte{0, 12, 0, 0, 'C', 'T', 'M', 'x', 0, 50, 0, 0}) {
+		t.Errorf("CTMx % x", got)
 	}
 	if st.apply(Command{Name: "Zzzz"}) {
 		t.Error("unknown command applied")
@@ -98,7 +103,8 @@ func TestClientAgainstEmulator(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := c.State()
-	if st.Product != "ATEM Test" || len(st.Inputs) != 6 || st.Program != 1 || st.Preview != 2 {
+	if st.Product != "ATEM Test" || len(st.Inputs) != 6 || st.Program != 1 || st.Preview != 2 ||
+		st.MixRate != 5 || st.FrameRate != 25 {
 		t.Fatalf("initial state %+v", st)
 	}
 
@@ -122,10 +128,21 @@ func TestClientAgainstEmulator(t *testing.T) {
 		t.Fatal(err)
 	}
 	wait("program 4", func(s State) bool { return s.Program == 4 })
+	if err := c.SetMixRate(ctx, 10); err != nil {
+		t.Fatal(err)
+	}
+	wait("mix rate 10", func(s State) bool { return s.MixRate == 10 })
+	if err := c.SetMixRate(ctx, 0); err == nil {
+		t.Error("mix rate 0 accepted")
+	}
+	start := time.Now()
 	if err := c.Auto(ctx); err != nil {
 		t.Fatal(err)
 	}
 	wait("auto done", func(s State) bool { return s.Program == 1 && s.Preview == 4 && !s.InTransition })
+	if d := time.Since(start); d < 90*time.Millisecond { // 10 frames of 10ms
+		t.Errorf("auto took %v, want about 100ms", d)
+	}
 
 	// Someone presses the switcher's own buttons: the client follows.
 	e.PressPreview(SourceBars)

@@ -24,7 +24,7 @@
 </head>
 <body>
 <h1 id="product">ATEM emulator</h1>
-<div class="muted"><span id="clients">0</span> client(s) connected · buttons act like the switcher's own panel</div>
+<div class="muted">Mix <span id="mixrate">25</span> frames · <span id="clients">0</span> client(s) connected · buttons act like the switcher's own panel</div>
 
 <div class="row pgm"><span class="label">Program</span><span id="pgm" class="row" style="margin:0"></span></div>
 <div class="row pvw"><span class="label">Preview</span><span id="pvw" class="row" style="margin:0"></span></div>
@@ -57,6 +57,7 @@ async function poll() {
     version = s.version
     document.getElementById('product').textContent = s.product
     document.getElementById('clients').textContent = s.clients
+    document.getElementById('mixrate').textContent = s.mix_rate
     buttons(document.getElementById('pgm'), s, s.program, 'program')
     buttons(document.getElementById('pvw'), s, s.preview, 'preview')
     document.getElementById('pos').style.width = (s.in_transition ? s.position / 100 : 0) + '%'

@@ -94,6 +94,16 @@ func TestAtem(t *testing.T) {
 	if *st.Program != 2 {
 		t.Fatalf("program: %+v", st)
 	}
+	if st.FrameRate != 25 || st.MixRate == 0 {
+		t.Fatalf("mix rate / frame rate: %+v", st)
+	}
+	c.call("PUT", "/atem/mix-rate", map[string]any{"frames": 50}, 200, &st)
+	if st.MixRate != 50 {
+		t.Fatalf("mix rate: %+v", st)
+	}
+	c.call("PUT", "/atem/mix-rate", map[string]any{"frames": 0}, 422, nil)
+	c.call("PUT", "/atem/mix-rate", map[string]any{"frames": 300}, 422, nil)
+	c.call("PUT", "/atem/mix-rate", map[string]any{"frames": 5}, 200, &st)
 	c.call("POST", "/atem/auto", nil, 200, &st)
 	if !st.InTransition && *st.Program != 1 {
 		t.Fatalf("auto did not start: %+v", st)

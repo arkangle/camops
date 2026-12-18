@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"time"
 
 	"camera-control/internal/atem"
@@ -163,7 +164,7 @@ func newWatchCmd(g *globalOpts) *cobra.Command {
 					if first || st.Program != last.Program || st.Preview != last.Preview ||
 						st.InTransition != last.InTransition {
 						if g.json {
-							json.NewEncoder(w).Encode(statusJSON{st.Product, st.Program, st.Preview, st.InTransition, st.Position, nil})
+							json.NewEncoder(w).Encode(statusJSON{st.Product, st.Program, st.Preview, st.InTransition, st.Position, st.MixRate, st.FrameRate, nil})
 						} else {
 							line := fmt.Sprintf("%s  program %s  preview %s", time.Now().Format("15:04:05.000"),
 								inputName(st, st.Program), inputName(st, st.Preview))
@@ -180,6 +181,38 @@ func newWatchCmd(g *globalOpts) *cobra.Command {
 						return nil
 					}
 				}
+			})
+		},
+	}
+}
+
+func newRateCmd(g *globalOpts) *cobra.Command {
+	return &cobra.Command{
+		Use:   "rate [frames]",
+		Short: "Show or set the Auto (mix) transition length in frames",
+		Long: "With no argument, prints how many frames the mix transition (Auto) takes.\n" +
+			"With one, sets it (1-250 frames; at 25 fps, 25 frames is one second).",
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return g.withClient(cmd, func(ctx context.Context, c *atem.Client) error {
+				st := c.State()
+				if len(args) == 1 {
+					n, err := strconv.Atoi(args[0])
+					if err != nil || n < atem.MinMixRate || n > atem.MaxMixRate {
+						return fmt.Errorf("rate must be %d-%d frames, got %q", atem.MinMixRate, atem.MaxMixRate, args[0])
+					}
+					if err := c.SetMixRate(ctx, n); err != nil {
+						return err
+					}
+					if st, err = g.waitFor(ctx, c, "the new rate", func(s atem.State) bool { return s.MixRate == n }); err != nil {
+						return err
+					}
+				}
+				if g.json {
+					return json.NewEncoder(cmd.OutOrStdout()).Encode(map[string]any{"mix_rate": st.MixRate, "frame_rate": st.FrameRate})
+				}
+				fmt.Fprintf(cmd.OutOrStdout(), "auto: %s\n", mixRate(st))
+				return nil
 			})
 		},
 	}

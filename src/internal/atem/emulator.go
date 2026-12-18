@@ -17,8 +17,8 @@ import (
 type Emulator struct {
 	// Product is reported as the product name.
 	Product string
-	// Frames and FrameDuration set an Auto transition's length (default 25
-	// frames of 40ms: one second).
+	// Frames is the starting mix rate (default 25) until a client sets one;
+	// FrameDuration is one frame's length (default 40ms, as 1080p25).
 	Frames        int
 	FrameDuration time.Duration
 	// Logger receives client and command events; nil discards them.
@@ -31,6 +31,7 @@ type Emulator struct {
 	preview  int
 	inTrans  bool
 	position int
+	mixRate  int // set by CTMx; 0 means Frames
 	clients  map[string]*emuClient
 	nextSess uint16
 	version  int
@@ -66,6 +67,7 @@ type EmulatorState struct {
 	Preview      int     `json:"preview"`
 	InTransition bool    `json:"in_transition"`
 	Position     int     `json:"position"`
+	MixRate      int     `json:"mix_rate"`
 	Clients      int     `json:"clients"`
 	Version      int     `json:"version"`
 }
@@ -82,8 +84,19 @@ func (e *Emulator) Snapshot() EmulatorState {
 	}
 	return EmulatorState{
 		Product: e.Product, Inputs: slices.Clone(e.inputs), Program: e.program, Preview: e.preview,
-		InTransition: e.inTrans, Position: e.position, Clients: n, Version: e.version,
+		InTransition: e.inTrans, Position: e.position, MixRate: e.mixRateLocked(), Clients: n, Version: e.version,
 	}
+}
+
+// mixRateLocked is the Auto transition length in frames.
+func (e *Emulator) mixRateLocked() int {
+	switch {
+	case e.mixRate > 0:
+		return e.mixRate
+	case e.Frames > 0:
+		return e.Frames
+	}
+	return 25
 }
 
 func (e *Emulator) log() *slog.Logger {
@@ -199,7 +212,8 @@ func (e *Emulator) handle(addr *net.UDPAddr, p Packet) {
 			for _, in := range e.inputs {
 				dump = append(dump, cmdInput(in))
 			}
-			dump = append(dump, cmdProgram(e.program), cmdPreview(e.preview), cmdTransition(e.inTrans, 0, e.position))
+			dump = append(dump, cmdVideoMode(VideoMode1080p25), cmdProgram(e.program), cmdPreview(e.preview),
+				cmdTransition(e.inTrans, 0, e.position), cmdMixRate(e.mixRateLocked()))
 			e.sendLocked(c, dump)
 			e.sendLocked(c, []Command{cmdInitComplete()})
 		}
@@ -250,6 +264,13 @@ func (e *Emulator) applyLocked(from string, cmd Command) {
 	case "DAut":
 		e.log().Info("auto", "from", from)
 		e.autoLocked()
+	case "CTMx":
+		if len(cmd.Data) >= 2 && cmd.Data[0] == 0 {
+			n := min(max(int(cmd.Data[1]), MinMixRate), MaxMixRate)
+			e.log().Info("mix rate", "frames", n, "from", from)
+			e.mixRate = n
+			e.broadcastLocked(cmdMixRate(n))
+		}
 	default:
 		e.log().Debug("ignored command", "name", cmd.Name, "from", from)
 	}
@@ -265,10 +286,7 @@ func (e *Emulator) autoLocked() {
 	if e.inTrans {
 		return
 	}
-	frames, frame := e.Frames, e.FrameDuration
-	if frames <= 0 {
-		frames = 25
-	}
+	frames, frame := e.mixRateLocked(), e.FrameDuration
 	if frame <= 0 {
 		frame = 40 * time.Millisecond
 	}

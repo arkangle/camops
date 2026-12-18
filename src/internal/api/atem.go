@@ -38,6 +38,13 @@ type AtemState struct {
 	Preview      *int        `json:"preview" doc:"Input on preview"`
 	InTransition bool        `json:"in_transition" doc:"An auto transition is running"`
 	Position     int         `json:"position" doc:"Transition progress 0-10000 while in_transition"`
+	MixRate      int         `json:"mix_rate" doc:"Mix transition (Auto) length in frames"`
+	FrameRate    float64     `json:"frame_rate" doc:"Frames per second of the switcher's video mode; 0 if unknown"`
+}
+
+// AtemMixRate sets the mix transition length.
+type AtemMixRate struct {
+	Frames int `json:"frames" minimum:"1" maximum:"250" doc:"Mix transition (Auto) length in frames" example:"25"`
 }
 
 // AtemInputPath addresses a switcher input.
@@ -113,6 +120,14 @@ func (s *Server) registerAtem(api huma.API) {
 				return c.Cut(ctx)
 			}, func(st atem.State) bool { return st.Program == want })
 		})
+	huma.Register(api, o("set-atem-mix-rate", http.MethodPut, "/mix-rate", "Set the Auto transition length",
+		"Sets how many frames the mix transition (Auto) takes, as Rate does on the switcher.",
+		http.StatusConflict, http.StatusUnprocessableEntity, http.StatusServiceUnavailable, http.StatusGatewayTimeout),
+		func(ctx context.Context, in *struct{ Body AtemMixRate }) (*atemOutput, error) {
+			n := in.Body.Frames
+			return s.atemDo(ctx, -1, func(c *atem.Client) error { return c.SetMixRate(ctx, n) },
+				func(st atem.State) bool { return st.MixRate == n })
+		})
 	huma.Register(api, o("atem-auto", http.MethodPost, "/auto", "Auto transition",
 		"Runs the switcher's selected transition (a mix unless changed on the switcher) from preview to program. "+
 			"Returns once it has started; follow it with GET /atem.",
@@ -187,6 +202,7 @@ func (s *Server) atemState(ctx context.Context) (AtemState, error) {
 	out.Connected, out.Product = true, st.Product
 	out.Program, out.Preview = &st.Program, &st.Preview
 	out.InTransition, out.Position = st.InTransition, st.Position
+	out.MixRate, out.FrameRate = st.MixRate, st.FrameRate
 	for _, in := range st.Inputs {
 		ai := AtemInput{Number: in.Number, Name: in.Name, ShortName: in.ShortName}
 		if slug, ok := bySource[in.Number]; ok {

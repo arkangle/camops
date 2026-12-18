@@ -233,44 +233,50 @@ async function move(group: BroadcastButton[], i: number, by: number) {
       No buttons yet. Choose <strong>Edit buttons</strong> to add shots for one camera, or scenes that move several.
     </p>
 
-    <!-- Single-camera buttons: a column per camera, in tile order. -->
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
-      <div v-for="col in columns" :key="col.camera.slug" class="flex flex-col gap-2">
+    <!-- Single-camera buttons: a column per camera, in tile order. Each column is a
+         subgrid over three shared rows (name, named buttons, presets), so the preset
+         sections start at the same height across a line of columns. -->
+    <div class="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
+      <div v-for="col in columns" :key="col.camera.slug" class="row-span-3 grid grid-rows-subgrid">
         <h4 class="truncate text-xs font-semibold tracking-wide text-muted-foreground uppercase">
           {{ col.camera.name }}
         </h4>
-        <ShotButtonItem
-          v-for="(bt, i) in col.buttons"
-          :key="bt.id"
-          :button="bt"
-          :editing="editing"
-          :selected="selectionOf(bt)"
-          :busy="busy === keyOf(bt)"
-          :holding="press.holding.value === keyOf(bt)"
-          :handlers="handlers(bt)"
-          :chips="false"
-          :cam-name="camName"
-          vertical
-          :can-prev="i > 0"
-          :can-next="i < col.buttons.length - 1"
-          @edit="openEditor(bt)"
-          @remove="remove(bt)"
-          @move="(by) => move(col.buttons, i, by)"
-        />
-        <PresetColumnButtons
-          v-if="includePresets && !editing"
-          :slug="col.camera.slug"
-          :full="fullPresets"
-          :exclude="namedPresets(col.buttons)"
-          :selected-for="(n) => presetSelection(col.camera.slug, n)"
-          :holding-for="(n) => press.holding.value === presetKey(col.camera.slug, n)"
-          :busy-for="(n) => busy === presetKey(col.camera.slug, n)"
-          :handlers-for="presetHandlers(col.camera.slug)"
-        />
-        <p v-if="!col.buttons.length && !editing && !includePresets" class="muted text-xs">No buttons</p>
-        <Button v-if="editing" variant="outline" size="sm" class="border-dashed" @click="openEditor(null, col.camera.slug)">
-          <Plus /> Add
-        </Button>
+        <div class="flex flex-col gap-2">
+          <ShotButtonItem
+            v-for="(bt, i) in col.buttons"
+            :key="bt.id"
+            :button="bt"
+            :editing="editing"
+            :selected="selectionOf(bt)"
+            :busy="busy === keyOf(bt)"
+            :holding="press.holding.value === keyOf(bt)"
+            :handlers="handlers(bt)"
+            :chips="false"
+            :cam-name="camName"
+            vertical
+            :can-prev="i > 0"
+            :can-next="i < col.buttons.length - 1"
+            @edit="openEditor(bt)"
+            @remove="remove(bt)"
+            @move="(by) => move(col.buttons, i, by)"
+          />
+          <p v-if="!col.buttons.length && !editing && !includePresets" class="muted text-xs">No buttons</p>
+          <Button v-if="editing" variant="outline" size="sm" class="border-dashed" @click="openEditor(null, col.camera.slug)">
+            <Plus /> Add
+          </Button>
+        </div>
+        <div class="mb-2">
+          <PresetColumnButtons
+            v-if="includePresets && !editing"
+            :slug="col.camera.slug"
+            :full="fullPresets"
+            :exclude="namedPresets(col.buttons)"
+            :selected-for="(n) => presetSelection(col.camera.slug, n)"
+            :holding-for="(n) => press.holding.value === presetKey(col.camera.slug, n)"
+            :busy-for="(n) => busy === presetKey(col.camera.slug, n)"
+            :handlers-for="presetHandlers(col.camera.slug)"
+          />
+        </div>
       </div>
     </div>
 

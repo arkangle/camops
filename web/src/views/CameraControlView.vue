@@ -69,8 +69,8 @@ const power = computed(() => status.data.value?.power)
             @update:model-value="(on: boolean) => cmd.run(() => api.setPower(on ? 'on' : 'off'), { refresh: 'full' })"
           />
         </label>
-        <IconButton label="Edit camera" icon="edit" :to="`/cameras/${slug}/edit`" />
-        <IconButton label="Back to cameras" icon="back" to="/cameras" />
+        <IconButton label="Edit Camera" icon="edit" :to="`/cameras/${slug}/edit`" />
+        <IconButton label="Back to Cameras" icon="back" to="/cameras" />
       </template>
     </PageHeader>
 

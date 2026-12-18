@@ -139,7 +139,7 @@ async function save() {
   <Dialog v-model:open="open">
     <DialogScrollContent class="sm:max-w-2xl">
       <DialogHeader>
-        <DialogTitle>{{ button ? `Edit ${button.name}` : initialCamera ? 'New button' : 'New scene' }}</DialogTitle>
+        <DialogTitle>{{ button ? `Edit ${button.name}` : initialCamera ? 'New Button' : 'New Scene' }}</DialogTitle>
       </DialogHeader>
 
       <form class="flex flex-col gap-4" @submit.prevent="save">
@@ -166,8 +166,8 @@ async function save() {
                   {{ c.name }}
                 </label>
                 <NativeSelect v-if="rows[c.slug]!.include" v-model="rows[c.slug]!.mode" class="h-8 w-40 text-xs">
-                  <option value="preset">Camera preset</option>
-                  <option value="position">Stored position</option>
+                  <option value="preset">Camera Preset</option>
+                  <option value="position">Stored Position</option>
                 </NativeSelect>
               </div>
 
@@ -180,7 +180,7 @@ async function save() {
                     max="254"
                     class="w-24"
                     :list="`presets-${c.slug}`"
-                    aria-label="Preset number"
+                    aria-label="Preset Number"
                   />
                   <datalist :id="`presets-${c.slug}`">
                     <option v-for="p in knownPresets(c.slug)" :key="p.number" :value="p.number" />
@@ -214,7 +214,7 @@ async function save() {
                     Position <Input v-model="rows[c.slug]!.focus" type="number" min="0" max="65535" class="w-24" />
                   </label>
                   <Button type="button" variant="outline" size="sm" :disabled="!hasLive(c.slug)" @click="useCurrent(c.slug)">
-                    Use current
+                    Use Current
                   </Button>
                 </div>
               </template>
@@ -226,7 +226,7 @@ async function save() {
 
         <DialogFooter>
           <Button type="button" variant="outline" @click="open = false">Cancel</Button>
-          <Button type="submit" :disabled="saving">{{ button ? 'Save' : 'Add button' }}</Button>
+          <Button type="submit" :disabled="saving">{{ button ? 'Save' : 'Add Button' }}</Button>
         </DialogFooter>
       </form>
     </DialogScrollContent>

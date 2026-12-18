@@ -58,10 +58,10 @@ function setFocus() {
   <Card>
     <h3 class="text-sm font-semibold">Zoom</h3>
     <div class="flex flex-wrap items-center gap-3">
-      <HoldButton label="Zoom out (wide)" class="size-12" v-bind="zoomHold.handlers(zoom('wide'))">
+      <HoldButton label="Zoom Out (Wide)" class="size-12" v-bind="zoomHold.handlers(zoom('wide'))">
         <ZoomOut class="size-5" />
       </HoldButton>
-      <HoldButton label="Zoom in (tele)" class="size-12" v-bind="zoomHold.handlers(zoom('tele'))">
+      <HoldButton label="Zoom In (Tele)" class="size-12" v-bind="zoomHold.handlers(zoom('tele'))">
         <ZoomIn class="size-5" />
       </HoldButton>
       <label class="flex flex-1 flex-col gap-1 text-sm">
@@ -116,10 +116,10 @@ function setFocus() {
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <form class="flex items-center gap-2" @submit.prevent="setFocus">
-        <Input v-model="focusTarget" type="number" min="0" max="65535" class="w-28" aria-label="Focus position" />
-        <Button type="submit" variant="outline" size="sm" :disabled="!manual">Set position</Button>
+        <Input v-model="focusTarget" type="number" min="0" max="65535" class="w-28" aria-label="Focus Position" />
+        <Button type="submit" variant="outline" size="sm" :disabled="!manual">Set Position</Button>
       </form>
-      <Button variant="outline" size="sm" @click="cmd.run(() => api.focusOnePush(), { refresh: ['focus'] })">One-push AF</Button>
+      <Button variant="outline" size="sm" @click="cmd.run(() => api.focusOnePush(), { refresh: ['focus'] })">One-Push AF</Button>
       <Button variant="outline" size="sm" :disabled="!manual" @click="cmd.run(() => api.focusInfinity(), { refresh: ['focus'] })">
         Infinity
       </Button>

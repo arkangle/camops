@@ -52,7 +52,7 @@ const more = computed(() => Math.max(0, (presets.data.value?.length ?? 0) - MAX_
 
     <p v-if="live.error.value && !s" class="error text-xs">{{ errorMessage(live.error.value, 'Unreachable.') }}</p>
     <dl v-else class="grid grid-cols-[auto_1fr] gap-x-3 text-xs">
-      <dt class="muted">Pan / tilt</dt>
+      <dt class="muted">Pan / Tilt</dt>
       <dd class="num">{{ show(s?.pan) }} / {{ show(s?.tilt) }}</dd>
       <dt class="muted">Zoom</dt>
       <dd class="flex items-center gap-2">

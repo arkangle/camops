@@ -123,7 +123,7 @@ function cancel() {
 
 <template>
   <div class="flex flex-col gap-6">
-    <PageHeader :title="editing ? `Edit ${camera.data.value?.name ?? slug}` : 'Add camera'" />
+    <PageHeader :title="editing ? `Edit ${camera.data.value?.name ?? slug}` : 'Add Camera'" />
 
     <QueryState
       v-if="editing && !camera.data.value"
@@ -135,7 +135,7 @@ function cancel() {
 
     <EntryForm
       v-else
-      :submit-label="editing ? 'Save' : 'Add camera'"
+      :submit-label="editing ? 'Save' : 'Add Camera'"
       :pending="save.isPending.value"
       :error="save.error.value"
       error-fallback="Could not save the camera."
@@ -161,14 +161,14 @@ function cancel() {
       <div class="grid grid-cols-2 gap-4">
         <FormField label="Framing">
           <NativeSelect v-model="form.framing">
-            <option value="ip">VISCA over IP</option>
+            <option value="ip">VISCA Over IP</option>
             <option value="raw">Raw VISCA (UDP)</option>
           </NativeSelect>
         </FormField>
         <FormField label="Port">
           <Input v-model="form.port" type="number" min="1" max="65535" :placeholder="String(defaultPort)" />
         </FormField>
-        <FormField label="VISCA address">
+        <FormField label="VISCA Address">
           <Input v-model="form.address" type="number" min="1" max="7" />
         </FormField>
         <FormField label="Timeout (ms)">
@@ -177,7 +177,7 @@ function cancel() {
         <FormField label="Retries">
           <Input v-model="form.retries" type="number" min="0" max="10" />
         </FormField>
-        <FormField label="ATEM input">
+        <FormField label="ATEM Input">
           <Input v-model="form.atem_input" type="number" min="1" max="40" placeholder="None" />
         </FormField>
       </div>

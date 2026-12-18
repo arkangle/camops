@@ -65,7 +65,7 @@ async function storePreset(p: number) {
   const ok =
     !confirmChanges.value ||
     (await confirm({
-      title: `Store preset ${p}?`,
+      title: `Store Preset ${p}?`,
       description: "Saves the camera's current position, zoom and focus, replacing what preset " + p + ' held.',
       confirmLabel: 'Store',
     }))
@@ -81,7 +81,7 @@ async function clear() {
   const p = preset()
   if (p === null) return
   const ok =
-    !confirmChanges.value || (await confirm({ title: `Clear preset ${p}?`, confirmLabel: 'Clear', destructive: true }))
+    !confirmChanges.value || (await confirm({ title: `Clear Preset ${p}?`, confirmLabel: 'Clear', destructive: true }))
   if (!ok) return
   last.value = p
   lastAction.value = 'clear'
@@ -121,9 +121,9 @@ const press = useLongPress<number>()
     </p>
   </Card>
   <Card>
-    <h3 class="text-sm font-semibold">Any preset (0–254)</h3>
+    <h3 class="text-sm font-semibold">Any Preset (0–254)</h3>
     <div class="flex flex-wrap items-center gap-2">
-      <Input v-model="n" type="number" min="0" max="254" class="w-24" aria-label="Preset number" />
+      <Input v-model="n" type="number" min="0" max="254" class="w-24" aria-label="Preset Number" />
       <Button variant="outline" :class="recallClass" :disabled="preset() === null" @click="recall(preset()!)">
         Recall
       </Button>

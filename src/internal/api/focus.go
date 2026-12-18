@@ -81,7 +81,7 @@ func (s *Server) registerFocus(api huma.API) {
 				time.Duration(in.Body.DurationMs)*time.Millisecond)
 		})
 	s.action(api, op("stop-focus", http.MethodPost, "/focus/stop", "Focus", "Stop a focus move", ""), "", visca.FocusStop())
-	s.action(api, op("focus-one-push", http.MethodPost, "/focus/one-push", "Focus", "One-push auto focus",
+	s.action(api, op("focus-one-push", http.MethodPost, "/focus/one-push", "Focus", "One-Push auto focus",
 		"Focuses once automatically, then holds."), "", visca.FocusOnePush())
 	s.action(api, op("focus-infinity", http.MethodPost, "/focus/infinity", "Focus", "Focus to infinity",
 		"Needs manual focus mode."), manualFocusHint, visca.FocusInfinity())

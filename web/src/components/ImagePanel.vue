@@ -89,16 +89,16 @@ onMounted(() => {
         <Switch :model-value="backlight ?? false" :disabled="backlight === null" @update:model-value="setBacklight" />
       </label>
       <div class="flex items-center gap-3 text-sm">
-        <span class="w-32 font-medium">Exp. compensation</span>
+        <span class="w-32 font-medium">Exp. Compensation</span>
         <Button size="sm" variant="outline" @click="cmd.run(() => api.setExposureComp('on'), { refresh: false })">On</Button>
         <Button size="sm" variant="outline" @click="cmd.run(() => api.setExposureComp('off'), { refresh: false })">Off</Button>
       </div>
     </Card>
 
     <Card>
-      <h3 class="text-sm font-semibold">White balance &amp; image</h3>
+      <h3 class="text-sm font-semibold">White Balance &amp; Image</h3>
       <label class="flex items-center gap-3 text-sm">
-        <span class="w-32 font-medium">White balance</span>
+        <span class="w-32 font-medium">White Balance</span>
         <NativeSelect
           :model-value="status?.wb_mode ?? ''"
           @update:model-value="(v) => cmd.run(() => api.setWBMode(v as WBMode), { refresh: ['wb'] })"
@@ -109,7 +109,7 @@ onMounted(() => {
       </label>
       <div class="flex items-center gap-3 text-sm">
         <span class="w-32 font-medium">Calibrate</span>
-        <Button size="sm" variant="outline" @click="cmd.run(() => api.wbOnePush(), { refresh: false })">One-push WB</Button>
+        <Button size="sm" variant="outline" @click="cmd.run(() => api.wbOnePush(), { refresh: false })">One-Push WB</Button>
       </div>
       <label class="flex items-center gap-3 text-sm">
         <span class="w-32 font-medium">Mirror</span>

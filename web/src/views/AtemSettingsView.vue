@@ -70,12 +70,12 @@ const unmatched = computed(() =>
 
 <template>
   <div class="flex flex-col gap-6">
-    <PageHeader title="ATEM switcher">
+    <PageHeader title="ATEM Switcher">
       <template #subtitle>The switcher that decides which camera is live.</template>
     </PageHeader>
 
     <EntryForm
-      submit-label="Save and connect"
+      submit-label="Save and Connect"
       :pending="save.isPending.value"
       :error="save.error.value"
       error-fallback="Could not save the switcher settings."
@@ -93,7 +93,7 @@ const unmatched = computed(() =>
     </EntryForm>
 
     <Card v-if="d?.connected">
-      <h3 class="text-sm font-semibold">Auto transition</h3>
+      <h3 class="text-sm font-semibold">Auto Transition</h3>
       <form class="flex flex-wrap items-end gap-3" @submit.prevent="saveRate">
         <FormField label="Length (frames)">
           <Input v-model="rateInput" type="number" min="1" max="250" step="1" class="w-32" />
@@ -124,12 +124,12 @@ const unmatched = computed(() =>
         </span>
         <span v-else class="muted text-sm">No switcher set up.</span>
         <div class="ml-auto flex items-center gap-1">
-          <RateSelect v-model="atemRate" label="Switcher auto-refresh rate" />
+          <RateSelect v-model="atemRate" label="Switcher Auto-Refresh Rate" />
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Refresh switcher status"
-            title="Refresh switcher status"
+            aria-label="Refresh Switcher Status"
+            title="Refresh Switcher Status"
             :disabled="atem.isFetching.value"
             @click="atem.refetch()"
           >
@@ -142,7 +142,7 @@ const unmatched = computed(() =>
         <thead>
           <tr class="muted text-left text-xs">
             <th class="py-1 pr-3 font-medium">Input</th>
-            <th class="py-1 pr-3 font-medium">Switcher name</th>
+            <th class="py-1 pr-3 font-medium">Switcher Name</th>
             <th class="py-1 font-medium">Camera</th>
           </tr>
         </thead>

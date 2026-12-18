@@ -84,7 +84,7 @@ function cancel() {
 
 <template>
   <div class="flex flex-col gap-6">
-    <PageHeader :title="editing ? `Edit ${broadcast.data.value?.name ?? 'broadcast'}` : 'New broadcast'" />
+    <PageHeader :title="editing ? `Edit ${broadcast.data.value?.name ?? 'Broadcast'}` : 'New Broadcast'" />
 
     <QueryState
       v-if="editing && !broadcast.data.value"
@@ -96,7 +96,7 @@ function cancel() {
 
     <EntryForm
       v-else
-      :submit-label="editing ? 'Save' : 'Create broadcast'"
+      :submit-label="editing ? 'Save' : 'Create Broadcast'"
       :pending="save.isPending.value"
       :error="save.error.value"
       error-fallback="Could not save the broadcast."
@@ -126,12 +126,12 @@ function cancel() {
       </div>
 
       <div v-if="form.cameras.length > 1" class="flex flex-col gap-1 text-sm">
-        <span class="font-medium">Order on screen</span>
+        <span class="font-medium">Order on Screen</span>
         <ol class="flex flex-col gap-1">
           <li v-for="(slug, i) in form.cameras" :key="slug" class="flex items-center gap-2 rounded-md border px-2 py-1">
             <span class="num muted w-5">{{ i + 1 }}</span>
             <span class="flex-1">{{ nameOf(slug) }}</span>
-            <Button type="button" variant="ghost" size="icon-xs" :disabled="i === 0" aria-label="Move up" @click="move(i, -1)">
+            <Button type="button" variant="ghost" size="icon-xs" :disabled="i === 0" aria-label="Move Up" @click="move(i, -1)">
               <ArrowUp />
             </Button>
             <Button
@@ -139,7 +139,7 @@ function cancel() {
               variant="ghost"
               size="icon-xs"
               :disabled="i === form.cameras.length - 1"
-              aria-label="Move down"
+              aria-label="Move Down"
               @click="move(i, 1)"
             >
               <ArrowDown />

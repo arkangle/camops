@@ -1,72 +1,140 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ATEM emulator</title>
-<style>
-  :root { color-scheme: dark; font-family: system-ui, sans-serif; }
-  body { margin: 0; padding: 1.5rem; background: #111; color: #ddd; }
-  h1 { font-size: 1.1rem; margin: 0 0 .25rem; }
-  .muted { color: #888; font-size: .85rem; }
-  .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 1rem 0; }
-  .label { width: 5.5rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: #aaa; }
-  button {
-    min-width: 4.5rem; height: 3rem; border-radius: .4rem; border: 1px solid #444;
-    background: #222; color: #ddd; font: inherit; font-weight: 600; cursor: pointer;
-  }
-  button:hover { border-color: #777; }
-  .pgm button.on { background: #c62828; border-color: #ef5350; color: #fff; }
-  .pvw button.on { background: #2e7d32; border-color: #66bb6a; color: #fff; }
-  .bar { width: 12rem; height: .5rem; background: #333; border-radius: .25rem; overflow: hidden; }
-  .bar > div { height: 100%; background: #ffb300; width: 0; }
-</style>
-</head>
-<body>
-<h1 id="product">ATEM emulator</h1>
-<div class="muted">Mix <span id="mixrate">25</span> frames · <span id="clients">0</span> client(s) connected · buttons act like the switcher's own panel</div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ATEM emulator</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, sans-serif;
+      }
+      body {
+        margin: 0;
+        padding: 1.5rem;
+        background: #111;
+        color: #ddd;
+      }
+      h1 {
+        font-size: 1.1rem;
+        margin: 0 0 0.25rem;
+      }
+      .muted {
+        color: #888;
+        font-size: 0.85rem;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+        margin: 1rem 0;
+      }
+      .label {
+        width: 5.5rem;
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #aaa;
+      }
+      button {
+        min-width: 4.5rem;
+        height: 3rem;
+        border-radius: 0.4rem;
+        border: 1px solid #444;
+        background: #222;
+        color: #ddd;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: #777;
+      }
+      .pgm button.on {
+        background: #c62828;
+        border-color: #ef5350;
+        color: #fff;
+      }
+      .pvw button.on {
+        background: #2e7d32;
+        border-color: #66bb6a;
+        color: #fff;
+      }
+      .bar {
+        width: 12rem;
+        height: 0.5rem;
+        background: #333;
+        border-radius: 0.25rem;
+        overflow: hidden;
+      }
+      .bar > div {
+        height: 100%;
+        background: #ffb300;
+        width: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1 id="product">ATEM emulator</h1>
+    <div class="muted">
+      Mix <span id="mixrate">25</span> frames ·
+      <span id="clients">0</span> client(s) connected · buttons act like the
+      switcher's own panel
+    </div>
 
-<div class="row pgm"><span class="label">Program</span><span id="pgm" class="row" style="margin:0"></span></div>
-<div class="row pvw"><span class="label">Preview</span><span id="pvw" class="row" style="margin:0"></span></div>
-<div class="row">
-  <span class="label">Transition</span>
-  <button id="cut">CUT</button>
-  <button id="auto">AUTO</button>
-  <div class="bar"><div id="pos"></div></div>
-</div>
+    <div class="row pgm">
+      <span class="label">Live</span
+      ><span id="pgm" class="row" style="margin: 0"></span>
+    </div>
+    <div class="row pvw">
+      <span class="label">Preview</span
+      ><span id="pvw" class="row" style="margin: 0"></span>
+    </div>
+    <div class="row">
+      <span class="label">Transition</span>
+      <button id="cut">CUT</button>
+      <button id="auto">AUTO</button>
+      <div class="bar"><div id="pos"></div></div>
+    </div>
 
-<script>
-let version = -1
-const post = (path) => fetch(path, { method: 'POST' }).then(poll)
+    <script>
+      let version = -1;
+      const post = (path) => fetch(path, { method: "POST" }).then(poll);
 
-function buttons(el, state, selected, kind) {
-  el.replaceChildren(...state.inputs.map((i) => {
-    const b = document.createElement('button')
-    b.textContent = i.short_name || i.number
-    b.title = `${i.number}: ${i.name}`
-    b.className = i.number === selected ? 'on' : ''
-    b.onclick = () => post(`api/${kind}/${i.number}`)
-    return b
-  }))
-}
+      function buttons(el, state, selected, kind) {
+        el.replaceChildren(
+          ...state.inputs.map((i) => {
+            const b = document.createElement("button");
+            b.textContent = i.short_name || i.number;
+            b.title = `${i.number}: ${i.name}`;
+            b.className = i.number === selected ? "on" : "";
+            b.onclick = () => post(`api/${kind}/${i.number}`);
+            return b;
+          }),
+        );
+      }
 
-async function poll() {
-  try {
-    const s = await (await fetch('api/state')).json()
-    if (s.version === version) return
-    version = s.version
-    document.getElementById('product').textContent = s.product
-    document.getElementById('clients').textContent = s.clients
-    document.getElementById('mixrate').textContent = s.mix_rate
-    buttons(document.getElementById('pgm'), s, s.program, 'program')
-    buttons(document.getElementById('pvw'), s, s.preview, 'preview')
-    document.getElementById('pos').style.width = (s.in_transition ? s.position / 100 : 0) + '%'
-  } catch (e) { /* emulator restarting */ }
-}
-document.getElementById('cut').onclick = () => post('api/cut')
-document.getElementById('auto').onclick = () => post('api/auto')
-setInterval(poll, 100)
-poll()
-</script>
-</body>
+      async function poll() {
+        try {
+          const s = await (await fetch("api/state")).json();
+          if (s.version === version) return;
+          version = s.version;
+          document.getElementById("product").textContent = s.product;
+          document.getElementById("clients").textContent = s.clients;
+          document.getElementById("mixrate").textContent = s.mix_rate;
+          buttons(document.getElementById("pgm"), s, s.program, "program");
+          buttons(document.getElementById("pvw"), s, s.preview, "preview");
+          document.getElementById("pos").style.width =
+            (s.in_transition ? s.position / 100 : 0) + "%";
+        } catch (e) {
+          /* emulator restarting */
+        }
+      }
+      document.getElementById("cut").onclick = () => post("api/cut");
+      document.getElementById("auto").onclick = () => post("api/auto");
+      setInterval(poll, 100);
+      poll();
+    </script>
+  </body>
 </html>

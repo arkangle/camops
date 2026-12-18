@@ -1,253 +1,577 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VISCA Camera Emulator</title>
-<style>
-  :root {
-    --bg: #f6f7f9; --panel: #ffffff; --text: #1b1f24; --muted: #6a737d; --border: #e1e4e8;
-    --accent: #2f6feb; --ok: #1f883d; --warn: #bf8700; --err: #cf222e; --row-hover: #f0f3f6;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0d1117; --panel: #161b22; --text: #e6edf3; --muted: #8b949e; --border: #30363d;
-      --accent: #4c8dff; --ok: #3fb950; --warn: #d29922; --err: #f85149; --row-hover: #1c2129;
-    }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  header { display: flex; align-items: center; gap: 12px; padding: 12px 16px;
-           border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
-  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px;
-          border: 1px solid var(--border); font-size: 12px; color: var(--muted); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-  .on .dot { background: var(--ok); } .on { color: var(--ok); }
-  .off .dot { background: var(--err); } .off { color: var(--err); }
-  .spacer { flex: 1; }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-  section { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; min-width: 0; }
-  .section-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px;
-                  border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-  .section-head h2 { font-size: 13px; margin: 0; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
-  input[type=search] { flex: 1; min-width: 120px; padding: 5px 8px; border: 1px solid var(--border);
-                       border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
-  button { padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg);
-           color: var(--text); font: inherit; cursor: pointer; }
-  button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
-  label.chk { display: inline-flex; gap: 4px; align-items: center; color: var(--muted); font-size: 13px; }
-  .log { max-height: calc(100vh - 150px); overflow: auto; }
-  table { width: 100%; border-collapse: collapse; }
-  th { position: sticky; top: 0; background: var(--panel); text-align: left; font-weight: 500;
-       font-size: 12px; color: var(--muted); padding: 6px 10px; border-bottom: 1px solid var(--border); }
-  td { padding: 6px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-  tr:hover td { background: var(--row-hover); }
-  tr.err td:first-child { box-shadow: inset 3px 0 var(--err); }
-  tr.ignored { opacity: .5; }
-  .mono { font-family: var(--mono); font-size: 12px; }
-  .muted { color: var(--muted); }
-  .cmd { font-weight: 600; }
-  .errtext { color: var(--err); }
-  .time { white-space: nowrap; }
-  .empty { padding: 32px; text-align: center; color: var(--muted); }
-  .state { padding: 12px; display: grid; gap: 14px; }
-  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
-  .kv dt { color: var(--muted); } .kv dd { margin: 0; text-align: right; font-family: var(--mono); }
-  .bar { height: 8px; border-radius: 4px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; }
-  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .1s linear; }
-  .meter-label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
-  .pt { position: relative; aspect-ratio: 2 / 1; border: 1px solid var(--border); border-radius: 6px; background:
-        linear-gradient(var(--border), var(--border)) center / 1px 100% no-repeat,
-        linear-gradient(var(--border), var(--border)) center / 100% 1px no-repeat, var(--bg); }
-  .pt .marker { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
-                background: var(--accent); transition: left .1s linear, top .1s linear; }
-  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-  .chip { font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
-  .chip.active { border-color: var(--accent); color: var(--accent); }
-  h3 { font-size: 12px; margin: 0 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 500; }
-</style>
-</head>
-<body>
-<header>
-  <h1 id="name">VISCA Camera Emulator</h1>
-  <span id="power" class="pill"><span class="dot"></span><span>power —</span></span>
-  <span class="spacer"></span>
-  <span id="conn" class="pill"><span class="dot"></span><span>connecting…</span></span>
-</header>
-<main>
-  <section>
-    <div class="section-head">
-      <h2>Requests</h2>
-      <input type="search" id="filter" placeholder="Filter (command, hex, address)…">
-      <label class="chk"><input type="checkbox" id="hideInq"> hide inquiries</label>
-      <button id="pause" aria-pressed="false">Pause</button>
-      <button id="clear">Clear</button>
-    </div>
-    <div class="log">
-      <table>
-        <thead><tr><th>Time</th><th>From</th><th>Command</th><th>Reply</th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
-      <div id="empty" class="empty">No requests yet. Point camctl at this host, e.g.<br>
-        <span class="mono">camctl --host &lt;this-host&gt; power status</span></div>
-    </div>
-  </section>
-  <section>
-    <div class="section-head"><h2>Camera state</h2></div>
-    <div class="state">
-      <div>
-        <div class="meter-label"><span>Zoom</span><span class="mono" id="zoomv">0</span></div>
-        <div class="bar"><div id="zoomb"></div></div>
-      </div>
-      <div>
-        <div class="meter-label"><span>Focus</span><span class="mono" id="focusv">0</span></div>
-        <div class="bar"><div id="focusb"></div></div>
-      </div>
-      <div>
-        <div class="meter-label"><span>Pan / tilt</span><span class="mono" id="ptv">0, 0</span></div>
-        <div class="pt"><div class="marker" id="ptm" style="left:50%;top:50%"></div></div>
-      </div>
-      <div>
-        <h3>Modes</h3>
-        <dl class="kv" id="modes"></dl>
-      </div>
-      <div>
-        <h3>Image</h3>
-        <div class="chips" id="flags"></div>
-      </div>
-      <div>
-        <h3>Settings</h3>
-        <dl class="kv" id="settings"></dl>
-      </div>
-      <div>
-        <h3>Presets</h3>
-        <dl class="kv" id="presets"></dl>
-      </div>
-    </div>
-  </section>
-</main>
-<script>
-const $ = (id) => document.getElementById(id);
-const rows = $("rows");
-const MAX_ROWS = 1000;
-let paused = false;
-const pending = [];
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>VISCA Camera Emulator</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --panel: #ffffff;
+        --text: #1b1f24;
+        --muted: #6a737d;
+        --border: #e1e4e8;
+        --accent: #2f6feb;
+        --ok: #1f883d;
+        --warn: #bf8700;
+        --err: #cf222e;
+        --row-hover: #f0f3f6;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1117;
+          --panel: #161b22;
+          --text: #e6edf3;
+          --muted: #8b949e;
+          --border: #30363d;
+          --accent: #4c8dff;
+          --ok: #3fb950;
+          --warn: #d29922;
+          --err: #f85149;
+          --row-hover: #1c2129;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.45 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border);
+        background: var(--panel);
+        flex-wrap: wrap;
+      }
+      header h1 {
+        font-size: 16px;
+        margin: 0;
+        font-weight: 600;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--muted);
+      }
+      .on .dot {
+        background: var(--ok);
+      }
+      .on {
+        color: var(--ok);
+      }
+      .off .dot {
+        background: var(--err);
+      }
+      .off {
+        color: var(--err);
+      }
+      .spacer {
+        flex: 1;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        gap: 16px;
+        padding: 16px;
+      }
+      @media (max-width: 900px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+      section {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        min-width: 0;
+      }
+      .section-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border);
+        flex-wrap: wrap;
+      }
+      .section-head h2 {
+        font-size: 13px;
+        margin: 0;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+      }
+      input[type="search"] {
+        flex: 1;
+        min-width: 120px;
+        padding: 5px 8px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
+      }
+      button {
+        padding: 5px 10px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
+        cursor: pointer;
+      }
+      button[aria-pressed="true"] {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      label.chk {
+        display: inline-flex;
+        gap: 4px;
+        align-items: center;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .log {
+        max-height: calc(100vh - 150px);
+        overflow: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th {
+        position: sticky;
+        top: 0;
+        background: var(--panel);
+        text-align: left;
+        font-weight: 500;
+        font-size: 12px;
+        color: var(--muted);
+        padding: 6px 10px;
+        border-bottom: 1px solid var(--border);
+      }
+      td {
+        padding: 6px 10px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      tr:hover td {
+        background: var(--row-hover);
+      }
+      tr.err td:first-child {
+        box-shadow: inset 3px 0 var(--err);
+      }
+      tr.ignored {
+        opacity: 0.5;
+      }
+      .mono {
+        font-family: var(--mono);
+        font-size: 12px;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .cmd {
+        font-weight: 600;
+      }
+      .errtext {
+        color: var(--err);
+      }
+      .time {
+        white-space: nowrap;
+      }
+      .empty {
+        padding: 32px;
+        text-align: center;
+        color: var(--muted);
+      }
+      .state {
+        padding: 12px;
+        display: grid;
+        gap: 14px;
+      }
+      .kv {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 4px 12px;
+      }
+      .kv dt {
+        color: var(--muted);
+      }
+      .kv dd {
+        margin: 0;
+        text-align: right;
+        font-family: var(--mono);
+      }
+      .bar {
+        height: 8px;
+        border-radius: 4px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        overflow: hidden;
+      }
+      .bar > div {
+        height: 100%;
+        background: var(--accent);
+        width: 0;
+        transition: width 0.1s linear;
+      }
+      .meter-label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+        margin-bottom: 4px;
+      }
+      .pt {
+        position: relative;
+        aspect-ratio: 2 / 1;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background:
+          linear-gradient(var(--border), var(--border)) center / 1px 100%
+            no-repeat,
+          linear-gradient(var(--border), var(--border)) center / 100% 1px
+            no-repeat,
+          var(--bg);
+      }
+      .pt .marker {
+        position: absolute;
+        width: 12px;
+        height: 12px;
+        margin: -6px 0 0 -6px;
+        border-radius: 50%;
+        background: var(--accent);
+        transition:
+          left 0.1s linear,
+          top 0.1s linear;
+      }
+      .chips {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .chip {
+        font-size: 12px;
+        padding: 1px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        color: var(--muted);
+      }
+      .chip.active {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      h3 {
+        font-size: 12px;
+        margin: 0 0 6px;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        font-weight: 500;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1 id="name">VISCA Camera Emulator</h1>
+      <span id="power" class="pill"
+        ><span class="dot"></span><span>power —</span></span
+      >
+      <span class="spacer"></span>
+      <span id="conn" class="pill"
+        ><span class="dot"></span><span>connecting…</span></span
+      >
+    </header>
+    <main>
+      <section>
+        <div class="section-head">
+          <h2>Requests</h2>
+          <input
+            type="search"
+            id="filter"
+            placeholder="Filter (command, hex, address)…"
+          />
+          <label class="chk"
+            ><input type="checkbox" id="hideInq" /> hide inquiries</label
+          >
+          <button id="pause" aria-pressed="false">Pause</button>
+          <button id="clear">Clear</button>
+        </div>
+        <div class="log">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>From</th>
+                <th>Command</th>
+                <th>Reply</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div id="empty" class="empty">
+            No requests yet. Point camctl at this host, e.g.<br />
+            <span class="mono"
+              >camctl --host &lt;this-host&gt; power status</span
+            >
+          </div>
+        </div>
+      </section>
+      <section>
+        <div class="section-head"><h2>Camera state</h2></div>
+        <div class="state">
+          <div>
+            <div class="meter-label">
+              <span>Zoom</span><span class="mono" id="zoomv">0</span>
+            </div>
+            <div class="bar"><div id="zoomb"></div></div>
+          </div>
+          <div>
+            <div class="meter-label">
+              <span>Focus</span><span class="mono" id="focusv">0</span>
+            </div>
+            <div class="bar"><div id="focusb"></div></div>
+          </div>
+          <div>
+            <div class="meter-label">
+              <span>Pan / Tilt</span><span class="mono" id="ptv">0, 0</span>
+            </div>
+            <div class="pt">
+              <div class="marker" id="ptm" style="left: 50%; top: 50%"></div>
+            </div>
+          </div>
+          <div>
+            <h3>Modes</h3>
+            <dl class="kv" id="modes"></dl>
+          </div>
+          <div>
+            <h3>Image</h3>
+            <div class="chips" id="flags"></div>
+          </div>
+          <div>
+            <h3>Settings</h3>
+            <dl class="kv" id="settings"></dl>
+          </div>
+          <div>
+            <h3>Presets</h3>
+            <dl class="kv" id="presets"></dl>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const rows = $("rows");
+      const MAX_ROWS = 1000;
+      let paused = false;
+      const pending = [];
 
-function el(tag, cls, text) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
+      function el(tag, cls, text) {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text !== undefined) e.textContent = text;
+        return e;
+      }
 
-function rowFor(ev) {
-  const tr = el("tr");
-  if (ev.error) tr.classList.add("err");
-  if (ev.ignored) tr.classList.add("ignored");
-  tr.dataset.inquiry = ev.decoded.endsWith("?") ? "1" : "";
-  const t = new Date(ev.time);
-  const time = t.toLocaleTimeString([], { hour12: false }) + "." + String(t.getMilliseconds()).padStart(3, "0");
-  tr.append(el("td", "time mono", time));
+      function rowFor(ev) {
+        const tr = el("tr");
+        if (ev.error) tr.classList.add("err");
+        if (ev.ignored) tr.classList.add("ignored");
+        tr.dataset.inquiry = ev.decoded.endsWith("?") ? "1" : "";
+        const t = new Date(ev.time);
+        const time =
+          t.toLocaleTimeString([], { hour12: false }) +
+          "." +
+          String(t.getMilliseconds()).padStart(3, "0");
+        tr.append(el("td", "time mono", time));
 
-  const from = el("td");
-  from.append(el("div", "mono", ev.remote));
-  let meta = ev.framing;
-  if (ev.seq !== undefined && ev.seq !== null) meta += " · seq " + ev.seq;
-  from.append(el("div", "muted mono", meta));
-  tr.append(from);
+        const from = el("td");
+        from.append(el("div", "mono", ev.remote));
+        let meta = ev.framing;
+        if (ev.seq !== undefined && ev.seq !== null) meta += " · seq " + ev.seq;
+        from.append(el("div", "muted mono", meta));
+        tr.append(from);
 
-  const cmd = el("td");
-  cmd.append(el("div", "cmd", ev.decoded));
-  cmd.append(el("div", "muted mono", ev.request));
-  tr.append(cmd);
+        const cmd = el("td");
+        cmd.append(el("div", "cmd", ev.decoded));
+        cmd.append(el("div", "muted mono", ev.request));
+        tr.append(cmd);
 
-  const rep = el("td");
-  if (ev.ignored) rep.append(el("div", "muted", "ignored"));
-  for (const r of ev.replies || []) {
-    const d = el("div");
-    d.append(el("span", r.desc.startsWith("error") ? "errtext" : "", r.desc));
-    d.title = r.hex;
-    rep.append(d);
-  }
-  if (ev.error && !(ev.replies || []).some(r => r.desc.startsWith("error"))) rep.append(el("div", "errtext", ev.error));
-  tr.append(rep);
-  tr.dataset.text = [ev.decoded, ev.request, ev.remote, ev.framing, ev.error || ""].join(" ").toLowerCase();
-  return tr;
-}
+        const rep = el("td");
+        if (ev.ignored) rep.append(el("div", "muted", "ignored"));
+        for (const r of ev.replies || []) {
+          const d = el("div");
+          d.append(
+            el("span", r.desc.startsWith("error") ? "errtext" : "", r.desc),
+          );
+          d.title = r.hex;
+          rep.append(d);
+        }
+        if (
+          ev.error &&
+          !(ev.replies || []).some((r) => r.desc.startsWith("error"))
+        )
+          rep.append(el("div", "errtext", ev.error));
+        tr.append(rep);
+        tr.dataset.text = [
+          ev.decoded,
+          ev.request,
+          ev.remote,
+          ev.framing,
+          ev.error || "",
+        ]
+          .join(" ")
+          .toLowerCase();
+        return tr;
+      }
 
-function applyFilter(tr) {
-  const q = $("filter").value.trim().toLowerCase();
-  const hideInq = $("hideInq").checked;
-  tr.hidden = (q && !tr.dataset.text.includes(q)) || (hideInq && tr.dataset.inquiry);
-}
+      function applyFilter(tr) {
+        const q = $("filter").value.trim().toLowerCase();
+        const hideInq = $("hideInq").checked;
+        tr.hidden =
+          (q && !tr.dataset.text.includes(q)) ||
+          (hideInq && tr.dataset.inquiry);
+      }
 
-function addEvent(ev) {
-  if (paused) { pending.push(ev); return; }
-  const tr = rowFor(ev);
-  applyFilter(tr);
-  rows.prepend(tr);
-  while (rows.children.length > MAX_ROWS) rows.lastChild.remove();
-  $("empty").hidden = true;
-}
+      function addEvent(ev) {
+        if (paused) {
+          pending.push(ev);
+          return;
+        }
+        const tr = rowFor(ev);
+        applyFilter(tr);
+        rows.prepend(tr);
+        while (rows.children.length > MAX_ROWS) rows.lastChild.remove();
+        $("empty").hidden = true;
+      }
 
-function refilter() { for (const tr of rows.children) applyFilter(tr); }
-$("filter").addEventListener("input", refilter);
-$("hideInq").addEventListener("change", refilter);
-$("clear").addEventListener("click", () => { rows.replaceChildren(); $("empty").hidden = false; });
-$("pause").addEventListener("click", (e) => {
-  paused = !paused;
-  e.target.setAttribute("aria-pressed", paused);
-  e.target.textContent = paused ? `Resume` : "Pause";
-  if (!paused) pending.splice(0).forEach(addEvent);
-});
+      function refilter() {
+        for (const tr of rows.children) applyFilter(tr);
+      }
+      $("filter").addEventListener("input", refilter);
+      $("hideInq").addEventListener("change", refilter);
+      $("clear").addEventListener("click", () => {
+        rows.replaceChildren();
+        $("empty").hidden = false;
+      });
+      $("pause").addEventListener("click", (e) => {
+        paused = !paused;
+        e.target.setAttribute("aria-pressed", paused);
+        e.target.textContent = paused ? `Resume` : "Pause";
+        if (!paused) pending.splice(0).forEach(addEvent);
+      });
 
-function kv(target, pairs) {
-  target.replaceChildren();
-  for (const [k, v] of pairs) { target.append(el("dt", "", k)); target.append(el("dd", "", String(v))); }
-}
+      function kv(target, pairs) {
+        target.replaceChildren();
+        for (const [k, v] of pairs) {
+          target.append(el("dt", "", k));
+          target.append(el("dd", "", String(v)));
+        }
+      }
 
-function hex(n, w) { return "0x" + (n >>> 0).toString(16).toUpperCase().padStart(w, "0"); }
+      function hex(n, w) {
+        return "0x" + (n >>> 0).toString(16).toUpperCase().padStart(w, "0");
+      }
 
-function renderState(s) {
-  $("name").textContent = s.name;
-  document.title = s.name + " · VISCA emulator";
-  const p = $("power");
-  p.className = "pill " + (s.power === "on" ? "on" : "off");
-  p.lastChild.textContent = "power " + s.power;
+      function renderState(s) {
+        $("name").textContent = s.name;
+        document.title = s.name + " · VISCA emulator";
+        const p = $("power");
+        p.className = "pill " + (s.power === "on" ? "on" : "off");
+        p.lastChild.textContent = "power " + s.power;
 
-  const L = s.limits;
-  $("zoomv").textContent = `${s.zoom} (${hex(s.zoom, 4)})` + (s.moving.zoom !== "stop" ? ` · ${s.moving.zoom}` : "");
-  $("zoomb").style.width = (100 * s.zoom / L.zoom_max) + "%";
-  $("focusv").textContent = `${s.focus} (${hex(s.focus, 4)})` + (s.moving.focus !== "stop" ? ` · ${s.moving.focus}` : "");
-  $("focusb").style.width = (100 * s.focus / L.focus_max) + "%";
-  $("ptv").textContent = `${s.pan}, ${s.tilt}` + (s.moving.pan_tilt !== "stop" ? ` · ${s.moving.pan_tilt}` : "");
-  $("ptm").style.left = (100 * (s.pan - L.pan_min) / (L.pan_max - L.pan_min)) + "%";
-  $("ptm").style.top = (100 * (L.tilt_max - s.tilt) / (L.tilt_max - L.tilt_min)) + "%";
+        const L = s.limits;
+        $("zoomv").textContent =
+          `${s.zoom} (${hex(s.zoom, 4)})` +
+          (s.moving.zoom !== "stop" ? ` · ${s.moving.zoom}` : "");
+        $("zoomb").style.width = (100 * s.zoom) / L.zoom_max + "%";
+        $("focusv").textContent =
+          `${s.focus} (${hex(s.focus, 4)})` +
+          (s.moving.focus !== "stop" ? ` · ${s.moving.focus}` : "");
+        $("focusb").style.width = (100 * s.focus) / L.focus_max + "%";
+        $("ptv").textContent =
+          `${s.pan}, ${s.tilt}` +
+          (s.moving.pan_tilt !== "stop" ? ` · ${s.moving.pan_tilt}` : "");
+        $("ptm").style.left =
+          (100 * (s.pan - L.pan_min)) / (L.pan_max - L.pan_min) + "%";
+        $("ptm").style.top =
+          (100 * (L.tilt_max - s.tilt)) / (L.tilt_max - L.tilt_min) + "%";
 
-  kv($("modes"), [["focus", s.focus_mode], ["white balance", s.wb_mode], ["exposure", s.ae_mode]]);
-  const flags = $("flags");
-  flags.replaceChildren();
-  for (const [k, on] of [["mirror", s.mirror], ["flip", s.flip], ["backlight", s.backlight], ["exp comp", s.expcomp]]) {
-    flags.append(el("span", "chip" + (on ? " active" : ""), k + (on ? " on" : " off")));
-  }
-  kv($("settings"), Object.keys(s.settings).sort().map(k => [k, `${s.settings[k]} (${hex(s.settings[k], 2)})`]));
-  if (s.presets.length === 0) kv($("presets"), [["none", ""]]);
-  else kv($("presets"), s.presets.map(p => [`#${p.n}`, `pan ${p.pan} tilt ${p.tilt} zoom ${p.zoom}`]));
-}
+        kv($("modes"), [
+          ["focus", s.focus_mode],
+          ["white balance", s.wb_mode],
+          ["exposure", s.ae_mode],
+        ]);
+        const flags = $("flags");
+        flags.replaceChildren();
+        for (const [k, on] of [
+          ["mirror", s.mirror],
+          ["flip", s.flip],
+          ["backlight", s.backlight],
+          ["exp comp", s.expcomp],
+        ]) {
+          flags.append(
+            el(
+              "span",
+              "chip" + (on ? " active" : ""),
+              k + (on ? " on" : " off"),
+            ),
+          );
+        }
+        kv(
+          $("settings"),
+          Object.keys(s.settings)
+            .sort()
+            .map((k) => [k, `${s.settings[k]} (${hex(s.settings[k], 2)})`]),
+        );
+        if (s.presets.length === 0) kv($("presets"), [["none", ""]]);
+        else
+          kv(
+            $("presets"),
+            s.presets.map((p) => [
+              `#${p.n}`,
+              `pan ${p.pan} tilt ${p.tilt} zoom ${p.zoom}`,
+            ]),
+          );
+      }
 
-function connect() {
-  const es = new EventSource("api/events");
-  const c = $("conn");
-  es.onopen = () => { c.className = "pill on"; c.lastChild.textContent = "live"; rows.replaceChildren(); };
-  es.onerror = () => { c.className = "pill off"; c.lastChild.textContent = "reconnecting…"; };
-  es.addEventListener("log", (m) => addEvent(JSON.parse(m.data)));
-  es.addEventListener("state", (m) => renderState(JSON.parse(m.data)));
-}
-connect();
-</script>
-</body>
+      function connect() {
+        const es = new EventSource("api/events");
+        const c = $("conn");
+        es.onopen = () => {
+          c.className = "pill on";
+          c.lastChild.textContent = "live";
+          rows.replaceChildren();
+        };
+        es.onerror = () => {
+          c.className = "pill off";
+          c.lastChild.textContent = "reconnecting…";
+        };
+        es.addEventListener("log", (m) => addEvent(JSON.parse(m.data)));
+        es.addEventListener("state", (m) => renderState(JSON.parse(m.data)));
+      }
+      connect();
+    </script>
+  </body>
 </html>

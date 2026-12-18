@@ -5,7 +5,7 @@ import { NativeSelect } from '@arkangle/govue-web/ui/native-select'
 import { statusRates } from '@/lib/statusRate'
 
 const model = defineModel<number>({ required: true })
-withDefaults(defineProps<{ label?: string }>(), { label: 'Auto-refresh rate' })
+withDefaults(defineProps<{ label?: string }>(), { label: 'Auto-Refresh Rate' })
 
 // NativeSelect hands back the option value as a string.
 const value = computed({

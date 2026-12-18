@@ -78,8 +78,8 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
       <template #title>{{ broadcast.data.value?.name ?? 'Broadcast' }}</template>
       <template v-if="broadcast.data.value?.description" #subtitle>{{ broadcast.data.value.description }}</template>
       <template #actions>
-        <IconButton label="Edit broadcast" icon="edit" :to="`/broadcasts/${id}/edit`" />
-        <IconButton label="Back to broadcasts" icon="back" to="/broadcasts" />
+        <IconButton label="Edit Broadcast" icon="edit" :to="`/broadcasts/${id}/edit`" />
+        <IconButton label="Back to Broadcasts" icon="back" to="/broadcasts" />
       </template>
     </PageHeader>
 
@@ -102,11 +102,11 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
             <Button variant="outline" size="sm" :aria-expanded="showCameras" @click="showCameras = !showCameras">
               <ChevronUp v-if="showCameras" />
               <ChevronDown v-else />
-              {{ showCameras ? 'Hide cameras & controls' : 'Show cameras & controls' }}
+              {{ showCameras ? 'Hide Cameras & Controls' : 'Show Cameras & Controls' }}
             </Button>
             <template v-if="showCameras">
-              <RateSelect v-model="statusRate" label="Camera auto-refresh rate" />
-              <Button variant="ghost" size="icon-sm" aria-label="Refresh all cameras" title="Refresh all cameras" @click="refreshAll">
+              <RateSelect v-model="statusRate" label="Camera Auto-Refresh Rate" />
+              <Button variant="ghost" size="icon-sm" aria-label="Refresh All Cameras" title="Refresh All Cameras" @click="refreshAll">
                 <RefreshCw />
               </Button>
             </template>

@@ -43,7 +43,7 @@ function openRow(e: MouseEvent, b: BroadcastSummary) {
     <PageHeader title="Broadcasts">
       <template #actions>
         <Button as-child>
-          <RouterLink to="/broadcasts/new">New broadcast</RouterLink>
+          <RouterLink to="/broadcasts/new">New Broadcast</RouterLink>
         </Button>
       </template>
     </PageHeader>

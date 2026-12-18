@@ -23,10 +23,10 @@ const rows = computed(() => {
   return [
     ['Zoom', s.zoom === null ? '—' : `${s.zoom} (${Math.round((s.zoom / ZOOM_MAX) * 100)}%)`],
     ['Focus', `${show(s.focus_mode)} · ${show(s.focus)}`],
-    ['Pan / tilt', `${show(s.pan)} / ${show(s.tilt)}`],
+    ['Pan / Tilt', `${show(s.pan)} / ${show(s.tilt)}`],
     ['Exposure', show(s.ae_mode)],
-    ['White balance', show(s.wb_mode)],
-    ['Mirror / flip', `${show(s.mirror)} / ${show(s.flip)}`],
+    ['White Balance', show(s.wb_mode)],
+    ['Mirror / Flip', `${show(s.mirror)} / ${show(s.flip)}`],
   ]
 })
 </script>
@@ -34,7 +34,7 @@ const rows = computed(() => {
 <template>
   <Card class="gap-3">
     <div class="flex items-center gap-2">
-      <h3 class="text-sm font-semibold">Live status</h3>
+      <h3 class="text-sm font-semibold">Live Status</h3>
       <Badge v-if="status?.power === 'on'" variant="success">on</Badge>
       <Badge v-else-if="status?.power === 'off'" variant="warning">standby</Badge>
       <div class="ml-auto flex items-center gap-1">
@@ -42,8 +42,8 @@ const rows = computed(() => {
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Refresh now"
-          title="Refresh now"
+          aria-label="Refresh Now"
+          title="Refresh Now"
           :disabled="fetching"
           @click="$emit('refresh')"
         >

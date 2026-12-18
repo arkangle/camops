@@ -153,7 +153,7 @@ async function storePreset(slug: string, n: number) {
   const ok =
     !confirmChanges.value ||
     (await confirm({
-      title: `Store preset ${n} on ${camName(slug)}?`,
+      title: `Store Preset ${n} on ${camName(slug)}?`,
       description: "Saves the camera's current position, zoom and focus, replacing what preset " + n + ' held.',
       confirmLabel: 'Store',
     }))
@@ -226,7 +226,7 @@ async function move(group: BroadcastButton[], i: number, by: number) {
         Full?
       </label>
       <Button size="sm" :variant="editing ? 'default' : 'outline'" @click="editing = !editing">
-        {{ editing ? 'Done' : 'Edit buttons' }}
+        {{ editing ? 'Done' : 'Edit Buttons' }}
       </Button>
     </div>
 
@@ -305,7 +305,7 @@ async function move(group: BroadcastButton[], i: number, by: number) {
           @move="(by) => move(scenes, i, by)"
         />
         <Button v-if="editing" variant="outline" class="h-auto min-h-12 border-dashed" @click="openEditor(null)">
-          <Plus /> Add scene
+          <Plus /> Add Scene
         </Button>
       </div>
     </div>

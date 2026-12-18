@@ -36,11 +36,11 @@ async function send() {
 }
 
 const system = [
-  { label: 'IF clear', run: () => props.api.ifClear() },
-  { label: 'Address set', run: () => props.api.addressSet() },
-  { label: 'Cancel socket 1', run: () => props.api.cancel(1) },
-  { label: 'Cancel socket 2', run: () => props.api.cancel(2) },
-  { label: 'Reset sequence', run: () => props.api.resetSequence() },
+  { label: 'IF Clear', run: () => props.api.ifClear() },
+  { label: 'Address Set', run: () => props.api.addressSet() },
+  { label: 'Cancel Socket 1', run: () => props.api.cancel(1) },
+  { label: 'Cancel Socket 2', run: () => props.api.cancel(2) },
+  { label: 'Reset Sequence', run: () => props.api.resetSequence() },
 ]
 </script>
 
@@ -48,7 +48,7 @@ const system = [
   <Card>
     <h3 class="text-sm font-semibold">Raw VISCA</h3>
     <form class="flex gap-2" @submit.prevent="send">
-      <Input v-model="hex" class="font-mono" aria-label="VISCA message (hex)" placeholder="81 09 04 00 FF" />
+      <Input v-model="hex" class="font-mono" aria-label="VISCA Message (Hex)" placeholder="81 09 04 00 FF" />
       <Button type="submit" :disabled="sending">Send</Button>
     </form>
     <p class="muted text-xs">Whole message, header through FF. A second byte of 09 is sent as an inquiry.</p>

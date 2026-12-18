@@ -59,11 +59,11 @@ defineEmits<{ edit: []; remove: []; move: [by: number] }>()
     <span class="truncate text-sm font-semibold">{{ button.name }}</span>
     <span v-if="chips" class="muted truncate text-xs">{{ button.shots.map((s) => camName(s.camera)).join(', ') }}</span>
     <div class="mt-auto flex gap-1">
-      <Button size="icon-xs" variant="ghost" :aria-label="vertical ? 'Move up' : 'Move left'" :disabled="!canPrev" @click="$emit('move', -1)">
+      <Button size="icon-xs" variant="ghost" :aria-label="vertical ? 'Move Up' : 'Move Left'" :disabled="!canPrev" @click="$emit('move', -1)">
         <ArrowUp v-if="vertical" />
         <ArrowLeft v-else />
       </Button>
-      <Button size="icon-xs" variant="ghost" :aria-label="vertical ? 'Move down' : 'Move right'" :disabled="!canNext" @click="$emit('move', 1)">
+      <Button size="icon-xs" variant="ghost" :aria-label="vertical ? 'Move Down' : 'Move Right'" :disabled="!canNext" @click="$emit('move', 1)">
         <ArrowDown v-if="vertical" />
         <ArrowRight v-else />
       </Button>

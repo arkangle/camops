@@ -52,7 +52,7 @@ async function onDelete(cam: Camera) {
     <PageHeader title="Cameras">
       <template #actions>
         <Button as-child>
-          <RouterLink to="/cameras/new">Add camera</RouterLink>
+          <RouterLink to="/cameras/new">Add Camera</RouterLink>
         </Button>
       </template>
     </PageHeader>

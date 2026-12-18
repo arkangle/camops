@@ -48,12 +48,12 @@ const solidPreview =
         No ATEM switcher set up. <RouterLink to="/atem" class="link">Set it up</RouterLink>
       </span>
       <div class="ml-auto flex items-center gap-1">
-        <RateSelect v-model="atemRate" label="Switcher auto-refresh rate" />
+        <RateSelect v-model="atemRate" label="Switcher Auto-Refresh Rate" />
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Refresh switcher status"
-          title="Refresh switcher status"
+          aria-label="Refresh Switcher Status"
+          title="Refresh Switcher Status"
           :disabled="atem.isFetching.value"
           @click="atem.refetch()"
         >
@@ -62,8 +62,8 @@ const solidPreview =
         <RouterLink
           to="/atem"
           class="muted px-1 hover:text-foreground"
-          aria-label="ATEM settings"
-          title="ATEM settings"
+          aria-label="ATEM Settings"
+          title="ATEM Settings"
         >
           <Settings class="size-4" />
         </RouterLink>
@@ -75,7 +75,7 @@ const solidPreview =
     </p>
     <template v-if="d?.connected">
       <div v-if="inputs.length" class="grid grid-cols-[4.5rem_1fr] items-center gap-x-3 gap-y-2">
-        <span class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Program</span>
+        <span class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Live</span>
         <div class="flex flex-wrap gap-1.5">
           <Button
             v-for="i in inputs"
@@ -114,7 +114,6 @@ const solidPreview =
         <span v-if="d.in_transition" class="h-1.5 w-32 overflow-hidden rounded-full bg-muted">
           <span class="block h-full bg-primary" :style="{ width: `${d.position / 100}%` }" />
         </span>
-        <span class="muted text-xs">Program row takes an input live at once; Cut and Auto swap in the preview.</span>
       </div>
     </template>
 

@@ -72,7 +72,7 @@ function useCurrent() {
 
 async function reset() {
   const ok = await confirm({
-    title: 'Recalibrate pan/tilt?',
+    title: 'Recalibrate Pan/Tilt?',
     description: 'The head sweeps its full range, then returns.',
     confirmLabel: 'Recalibrate',
   })
@@ -82,7 +82,7 @@ async function reset() {
 
 <template>
   <Card>
-    <h3 class="text-sm font-semibold">Pan / tilt</h3>
+    <h3 class="text-sm font-semibold">Pan / Tilt</h3>
     <div class="flex flex-wrap items-start gap-6">
       <div class="grid grid-cols-3 gap-2">
         <template v-for="(cell, i) in pad" :key="i">
@@ -103,11 +103,11 @@ async function reset() {
       </div>
       <div class="flex min-w-48 flex-1 flex-col gap-3 text-sm">
         <label class="flex flex-col gap-1">
-          <span class="font-medium">Pan speed <span class="num muted">{{ panSpeed }}</span></span>
+          <span class="font-medium">Pan Speed <span class="num muted">{{ panSpeed }}</span></span>
           <input v-model.number="panSpeed" type="range" min="1" max="24" class="accent-primary" />
         </label>
         <label class="flex flex-col gap-1">
-          <span class="font-medium">Tilt speed <span class="num muted">{{ tiltSpeed }}</span></span>
+          <span class="font-medium">Tilt Speed <span class="num muted">{{ tiltSpeed }}</span></span>
           <input v-model.number="tiltSpeed" type="range" min="1" max="20" class="accent-primary" />
         </label>
         <p class="muted text-xs">Hold an arrow (or the arrow keys) to move; release to stop.</p>
@@ -121,9 +121,9 @@ async function reset() {
       <FormField label="Tilt">
         <Input v-model="target.tilt" type="number" min="-32768" max="32767" class="w-28" />
       </FormField>
-      <Button type="submit" variant="outline">Go to</Button>
-      <Button type="button" variant="outline" @click="goto(true)">Move by</Button>
-      <Button type="button" variant="ghost" :disabled="status?.pan == null" @click="useCurrent">Use current</Button>
+      <Button type="submit" variant="outline">Go To</Button>
+      <Button type="button" variant="outline" @click="goto(true)">Move By</Button>
+      <Button type="button" variant="ghost" :disabled="status?.pan == null" @click="useCurrent">Use Current</Button>
       <Button type="button" variant="ghost" class="ml-auto" @click="reset">Recalibrate</Button>
     </form>
   </Card>

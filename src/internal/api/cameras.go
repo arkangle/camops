@@ -41,7 +41,7 @@ type CameraCreate struct {
 	Slug        string `json:"slug" pattern:"^[a-z0-9][a-z0-9-]{0,62}$" doc:"Unique identifier used in URLs: lowercase letters, digits and dashes" example:"stage-left"`
 	Name        string `json:"name" minLength:"1" maxLength:"200" doc:"Display name" example:"Stage left"`
 	Host        string `json:"host" minLength:"1" maxLength:"253" doc:"Camera hostname or IP address" example:"192.168.1.50"`
-	Port        int32  `json:"port" minimum:"0" maximum:"65535" doc:"UDP port; omit or 0 for the framing default (52381 ip, 1259 raw)"`
+	Port        int32  `json:"port" minimum:"0" maximum:"65535" doc:"UDP port; 0 for the framing default (52381 ip, 1259 raw)"`
 	Framing     string `json:"framing,omitempty" enum:"ip,raw" default:"ip" doc:"ip = Sony VISCA-over-IP, raw = plain VISCA over UDP"`
 	Address     int    `json:"address,omitempty" minimum:"1" maximum:"7" default:"1" doc:"VISCA camera address"`
 	TimeoutMs   int    `json:"timeout_ms,omitempty" minimum:"50" maximum:"60000" default:"2000" doc:"Reply timeout per attempt, in milliseconds"`
@@ -60,6 +60,17 @@ type CameraPatch struct {
 	TimeoutMs   *int    `json:"timeout_ms,omitempty" minimum:"50" maximum:"60000"`
 	Retries     *int    `json:"retries,omitempty" minimum:"0" maximum:"10"`
 	Description *string `json:"description,omitempty" maxLength:"2000"`
+}
+
+// portOrDefault returns port, or the framing's default UDP port when port is 0.
+func portOrDefault(port int32, framing string) int32 {
+	if port != 0 {
+		return port
+	}
+	if framing == visca.FramingRaw.String() {
+		return visca.DefaultPortRaw
+	}
+	return visca.DefaultPortIP
 }
 
 // dbError maps database errors (duplicate slug) to HTTP errors.
@@ -95,12 +106,12 @@ func (s *Server) registerCameras(api huma.API) {
 		})
 
 	o := registry("create-camera", http.MethodPost, "", "Register a camera",
-		"Adds a camera. Only slug, name, port, and host are required.", http.StatusConflict, http.StatusUnprocessableEntity)
+		"Adds a camera. Only slug, name, port, and host are required; port 0 means the framing default.", http.StatusConflict, http.StatusUnprocessableEntity)
 	o.DefaultStatus = http.StatusCreated
 	huma.Register(api, o, func(ctx context.Context, in *struct{ Body CameraCreate }) (*cameraOutput, error) {
 		b := in.Body
 		row, err := s.q.CreateCamera(ctx, db.CreateCameraParams{
-			Slug: b.Slug, Name: b.Name, Host: b.Host, Port: int32(b.Port), Framing: b.Framing,
+			Slug: b.Slug, Name: b.Name, Host: b.Host, Port: portOrDefault(b.Port, b.Framing), Framing: b.Framing,
 			Address: int32(b.Address), TimeoutMs: int32(b.TimeoutMs), Retries: int32(b.Retries),
 			Description: b.Description,
 		})
@@ -145,6 +156,7 @@ func (s *Server) registerCameras(api huma.API) {
 			setInt(&p.Address, b.Address)
 			setInt(&p.TimeoutMs, b.TimeoutMs)
 			setInt(&p.Retries, b.Retries)
+			p.Port = portOrDefault(p.Port, p.Framing)
 			updated, err := s.q.UpdateCamera(ctx, p)
 			if err != nil {
 				return nil, dbError(err, p.Slug)

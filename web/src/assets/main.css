@@ -1,0 +1,15 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@arkangle/govue-web/base.css';
+
+/* Blue to sit beside govue's green: same lightness and chroma as --success,
+   hue turned to blue. */
+:root {
+  --info: oklch(0.48 0.11 250);
+}
+.dark {
+  --info: oklch(0.7 0.13 250);
+}
+@theme inline {
+  --color-info: var(--info);
+}

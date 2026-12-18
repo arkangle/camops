@@ -5,3 +5,5 @@ bin/
 src/tmp/
 src/internal/db/*
 !src/internal/db/db.go
+web/node_modules/
+web/dist/

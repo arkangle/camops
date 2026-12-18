@@ -1,7 +1,7 @@
 version: '3'
 
 # Everything runs in docker compose: the API (app, with air live reload),
-# Postgres (db) and the virtual cameras (cam-1, cam-2, cam-3). Go, goose and sqlc run inside
+# the web UI (web, vite), Postgres (db) and the virtual cameras (cam-1, cam-2, cam-3). Go, goose and sqlc run inside
 # the app container; most tasks here forward to src/Taskfile.yml there.
 #
 #   task up                         # start app + db + cam-1..cam-3
@@ -14,6 +14,7 @@ version: '3'
 vars:
   RUN: docker compose --progress quiet run --rm -T app task
   API_URL: http://localhost:8090
+  WEB_URL: http://localhost:5173
 
 env:
   UID:
@@ -28,10 +29,10 @@ tasks:
   # ---- stack ----------------------------------------------------------------
 
   up:
-    desc: Build and start the API (air), Postgres and the virtual camera
+    desc: Build and start the API (air), the web UI, Postgres and the virtual cameras
     cmds:
       - docker compose up -d --build
-      - 'echo "API docs: {{.API_URL}}/docs   camera web UI: http://localhost:8080"'
+      - 'echo "web UI: {{.WEB_URL}}   API docs: {{.API_URL}}/docs   virtual cameras: http://localhost:8081-8083"'
     silent: true
 
   down:
@@ -91,6 +92,18 @@ tasks:
     desc: Run go vet
     cmds:
       - '{{.RUN}} vet'
+
+  # ---- web (in the web container) --------------------------------------------
+
+  web:build:
+    desc: Build the web UI to web/dist
+    cmds:
+      - docker compose run --rm -T web build
+
+  web:typecheck:
+    desc: Type-check the web UI (vue-tsc)
+    cmds:
+      - docker compose run --rm -T web bash 'bun install && bunx vue-tsc --noEmit'
 
   # ---- database ---------------------------------------------------------------
 

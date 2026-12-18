@@ -1,0 +1,116 @@
+import { api as govueApi, ApiError, type ApiOptions } from '@arkangle/govue-web'
+import type {
+  AEMode,
+  Camera,
+  CameraCreate,
+  CameraPatch,
+  Direction,
+  FocusMode,
+  OnOff,
+  SettingName,
+  Status,
+  WBMode,
+} from '@/types'
+
+const PREFIX = '/api/v1'
+
+interface Problem {
+  title?: string
+  detail?: string
+  errors?: { message?: string; location?: string }[]
+}
+
+// The API answers with RFC 9457 problem documents; govue's parser only looks
+// for `error` / `message`, so rebuild the message from `detail` and `errors`.
+function problemMessage(err: ApiError): string {
+  const p = (err.body ?? {}) as Problem
+  const base = p.detail || p.title || err.message
+  const details = (p.errors ?? [])
+    .map((e) => [e.location?.replace(/^body\./, ''), e.message].filter(Boolean).join(': '))
+    .filter(Boolean)
+  return details.length ? `${base} (${details.join('; ')})` : base
+}
+
+export async function request<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  try {
+    return await govueApi<T>(PREFIX + path, options)
+  } catch (err) {
+    if (err instanceof ApiError) throw new ApiError(err.status, problemMessage(err), err.body)
+    throw err
+  }
+}
+
+const get = <T>(path: string) => request<T>(path)
+const put = (path: string, body: unknown) => request<void>(path, { method: 'PUT', body })
+const post = <T = void>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body })
+const del = (path: string) => request<void>(path, { method: 'DELETE' })
+
+// ---- registry ---------------------------------------------------------------
+
+export const listCameras = () => get<Camera[]>('/cameras')
+export const getCamera = (slug: string) => get<Camera>(`/cameras/${slug}`)
+export const createCamera = (body: CameraCreate) => post<Camera>('/cameras', body)
+export const updateCamera = (slug: string, body: CameraPatch) =>
+  request<Camera>(`/cameras/${slug}`, { method: 'PATCH', body })
+export const deleteCamera = (slug: string) => del(`/cameras/${slug}`)
+
+// ---- control ----------------------------------------------------------------
+
+/** The control endpoints of one camera. */
+export function cameraApi(slug: string) {
+  const c = `/cameras/${slug}`
+  return {
+    status: () => get<Status>(`${c}/status`),
+
+    setPower: (state: OnOff) => put(`${c}/power`, { state }),
+
+    panTiltMove: (direction: Direction, pan_speed: number, tilt_speed: number) =>
+      post(`${c}/pantilt/move`, { direction, pan_speed, tilt_speed }),
+    panTiltStop: () => post(`${c}/pantilt/stop`),
+    panTiltHome: () => post(`${c}/pantilt/home`),
+    panTiltReset: () => post(`${c}/pantilt/reset`),
+    panTiltAbsolute: (pan: number, tilt: number, pan_speed: number, tilt_speed: number) =>
+      put(`${c}/pantilt`, { pan, tilt, pan_speed, tilt_speed }),
+    panTiltRelative: (pan: number, tilt: number, pan_speed: number, tilt_speed: number) =>
+      post(`${c}/pantilt/relative`, { pan, tilt, pan_speed, tilt_speed }),
+
+    zoomDrive: (direction: 'tele' | 'wide', speed: number) => post(`${c}/zoom/drive`, { direction, speed }),
+    zoomStop: () => post(`${c}/zoom/stop`),
+    setZoom: (position: number) => put(`${c}/zoom`, { position }),
+
+    setFocusMode: (mode: FocusMode | 'toggle') => put(`${c}/focus/mode`, { mode }),
+    focusDrive: (direction: 'far' | 'near', speed: number) => post(`${c}/focus/drive`, { direction, speed }),
+    focusStop: () => post(`${c}/focus/stop`),
+    setFocus: (position: number) => put(`${c}/focus/position`, { position }),
+    focusOnePush: () => post(`${c}/focus/one-push`),
+    focusInfinity: () => post(`${c}/focus/infinity`),
+
+    presetStore: (n: number) => put(`${c}/presets/${n}`, undefined),
+    presetRecall: (n: number) => post(`${c}/presets/${n}/recall`),
+    presetClear: (n: number) => del(`${c}/presets/${n}`),
+
+    setExposureMode: (mode: AEMode) => put(`${c}/exposure/mode`, { mode }),
+    getBacklight: () => get<{ state: OnOff }>(`${c}/exposure/backlight`),
+    setBacklight: (state: OnOff) => put(`${c}/exposure/backlight`, { state }),
+    setExposureComp: (state: OnOff) => put(`${c}/exposure/compensation`, { state }),
+
+    setWBMode: (mode: WBMode) => put(`${c}/white-balance/mode`, { mode }),
+    wbOnePush: () => post(`${c}/white-balance/one-push`),
+
+    setMirror: (state: OnOff) => put(`${c}/image/mirror`, { state }),
+    setFlip: (state: OnOff) => put(`${c}/image/flip`, { state }),
+
+    getSetting: (name: SettingName) => get<{ value: number }>(`${c}/settings/${name}`),
+    setSetting: (name: SettingName, value: number) => put(`${c}/settings/${name}`, { value }),
+    stepSetting: (name: SettingName, op: 'up' | 'down' | 'reset') => post(`${c}/settings/${name}/${op}`),
+
+    ifClear: () => post(`${c}/system/if-clear`),
+    addressSet: () => post(`${c}/system/address-set`),
+    cancel: (socket: number) => post(`${c}/system/cancel`, { socket }),
+    resetSequence: () => post(`${c}/system/reset-sequence`),
+
+    raw: (hex: string) => post<{ reply: string }>(`${c}/raw`, { hex }),
+  }
+}
+
+export type CameraApi = ReturnType<typeof cameraApi>

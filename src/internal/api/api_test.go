@@ -184,6 +184,22 @@ func TestCameraRegistry(t *testing.T) {
 	}
 	c.call("GET", "/cameras/stage-left", nil, 404, nil)
 
+	// Port 0 means the framing default, on create and on update.
+	c.call("POST", "/cameras", map[string]any{"slug": "zero-ip", "name": "x", "host": "h", "port": 0}, 201, &cam)
+	if cam.Port != 52381 {
+		t.Errorf("create port 0 (ip): got %d, want 52381", cam.Port)
+	}
+	c.call("POST", "/cameras", map[string]any{"slug": "zero-raw", "name": "x", "host": "h", "port": 0, "framing": "raw"}, 201, &cam)
+	if cam.Port != 1259 {
+		t.Errorf("create port 0 (raw): got %d, want 1259", cam.Port)
+	}
+	c.call("PATCH", "/cameras/zero-ip", map[string]any{"port": 0, "framing": "raw"}, 200, &cam)
+	if cam.Port != 1259 {
+		t.Errorf("patch port 0 to raw: got %d, want 1259", cam.Port)
+	}
+	c.call("DELETE", "/cameras/zero-ip", nil, 204, nil)
+	c.call("DELETE", "/cameras/zero-raw", nil, 204, nil)
+
 	var list []api.Camera
 	c.call("GET", "/cameras", nil, 200, &list)
 	if len(list) != 1 || list[0].Slug != "stage" {

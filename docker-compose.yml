@@ -45,6 +45,25 @@ services:
       - db
     command: ["tests"]
 
+  # Vue frontend (vite dev server). It proxies /api to the app: http://localhost:5173
+  web:
+    stdin_open: true
+    tty: true
+    build:
+      context: ../govue/docker/web
+      args:
+        USERID: ${UID}
+    image: camops-web
+    environment:
+      - API_PROXY=http://app:8080
+    volumes:
+      - ./web:/opt/web
+      - ../govue:/govue:ro
+    ports:
+      - "5173:5173"
+    depends_on:
+      - app
+
   db:
     image: postgres:19.0
     environment:

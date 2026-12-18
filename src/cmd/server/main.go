@@ -7,7 +7,7 @@
 //	DATABASE_URL  Postgres URL; the literal DB_HOST in it is replaced by $DB_HOST
 //	DB_HOST       database host substituted into DATABASE_URL
 //	LOG_LEVEL     info (default), debug, or trace: debug plus every VISCA
-//	              packet sent to and received from cameras
+//	              and ATEM packet sent and received
 //
 // Migrations are not applied here: run them with goose (task migrate).
 package main
@@ -27,7 +27,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"camera-control/internal/api"
+	"camera-control/internal/atem"
 	"camera-control/internal/camera"
+	"camera-control/internal/db"
 )
 
 func main() {
@@ -91,11 +93,20 @@ func run(logger *slog.Logger) error {
 	cams := camera.NewPool(logger)
 	defer cams.Close()
 
+	// The ATEM switcher session lives for the whole process; settings changes
+	// through the API reconnect it.
+	sw := atem.NewSwitcher(ctx, atemOptions(logger))
+	if st, err := db.New(dbpool).GetAtemSettings(ctx); err != nil {
+		logger.Warn("reading ATEM settings", "err", err)
+	} else {
+		sw.Configure(st.Host, int(st.Port))
+	}
+
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
 	}
-	hs := &http.Server{Addr: ":" + port, Handler: logRequests(logger, api.New(dbpool, cams)), ReadHeaderTimeout: 5 * time.Second}
+	hs := &http.Server{Addr: ":" + port, Handler: logRequests(logger, api.New(dbpool, cams, sw)), ReadHeaderTimeout: 5 * time.Second}
 	errc := make(chan error, 1)
 	go func() {
 		logger.Info("listening", "port", port, "docs", "/docs")
@@ -114,6 +125,18 @@ func run(logger *slog.Logger) error {
 	sctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	return hs.Shutdown(sctx)
+}
+
+// atemOptions logs switcher connection events, and every ATEM packet at
+// LOG_LEVEL=trace.
+func atemOptions(logger *slog.Logger) atem.Options {
+	opt := atem.Options{Logger: logger}
+	if logger.Enabled(context.Background(), camera.LevelTrace) {
+		opt.Trace = func(dir string, b []byte) {
+			logger.Log(context.Background(), camera.LevelTrace, "atem "+dir, "bytes", fmt.Sprintf("% x", b))
+		}
+	}
+	return opt
 }
 
 type statusWriter struct {

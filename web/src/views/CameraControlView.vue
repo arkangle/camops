@@ -8,6 +8,7 @@ import MutationError from '@arkangle/govue-web/components/MutationError.vue'
 import IconButton from '@arkangle/govue-web/components/IconButton.vue'
 import { Switch } from '@arkangle/govue-web/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@arkangle/govue-web/ui/tabs'
+import TallyBadge from '@/components/TallyBadge.vue'
 import StatusCard from '@/components/StatusCard.vue'
 import PanTiltPanel from '@/components/PanTiltPanel.vue'
 import ZoomFocusPanel from '@/components/ZoomFocusPanel.vue'
@@ -46,7 +47,12 @@ const power = computed(() => status.data.value?.power)
 <template>
   <div class="flex flex-col gap-6">
     <PageHeader>
-      <template #title>{{ camera.data.value?.name ?? slug }}</template>
+      <template #title>
+        <span class="inline-flex items-center gap-2">
+          {{ camera.data.value?.name ?? slug }}
+          <TallyBadge :slug="slug" />
+        </span>
+      </template>
       <template #subtitle>
         <span class="font-mono">
           {{ slug }}<template v-if="camera.data.value">

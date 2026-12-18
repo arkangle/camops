@@ -9,6 +9,7 @@ import { Checkbox } from '@arkangle/govue-web/ui/checkbox'
 import ShotButtonItem from './ShotButtonItem.vue'
 import PresetColumnButtons from './PresetColumnButtons.vue'
 import ShotEditor from './ShotEditor.vue'
+import TallyBadge from './TallyBadge.vue'
 import { cameraApi, deleteButton, orderButtons, recallButton, storeButton } from '@/lib/api'
 import { presetsKey, useLiveRefresh } from '@/lib/useCommand'
 import { ptzfParts } from '@/lib/statusParts'
@@ -238,8 +239,9 @@ async function move(group: BroadcastButton[], i: number, by: number) {
          sections start at the same height across a line of columns. -->
     <div class="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
       <div v-for="col in columns" :key="col.camera.slug" class="row-span-3 grid grid-rows-subgrid">
-        <h4 class="truncate text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          {{ col.camera.name }}
+        <h4 class="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          <span class="truncate">{{ col.camera.name }}</span>
+          <TallyBadge :slug="col.camera.slug" />
         </h4>
         <div class="flex flex-col gap-2">
           <ShotButtonItem

@@ -32,6 +32,7 @@ export default createRouter({
       component: () => import('@/views/BroadcastView.vue'),
       props: (r) => ({ id: Number(r.params.id) }),
     },
+    { path: '/atem', name: 'atem', component: () => import('@/views/AtemSettingsView.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/cameras' },
   ],
 })

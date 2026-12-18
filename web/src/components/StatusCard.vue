@@ -3,21 +3,15 @@ import { computed } from 'vue'
 import { Card } from '@arkangle/govue-web/ui/card'
 import { Badge } from '@arkangle/govue-web/ui/badge'
 import { Button } from '@arkangle/govue-web/ui/button'
-import { NativeSelect } from '@arkangle/govue-web/ui/native-select'
 import { RefreshCw } from '@lucide/vue'
-import { statusRate, statusRates } from '@/lib/statusRate'
+import RateSelect from '@/components/RateSelect.vue'
+import { statusRate } from '@/lib/statusRate'
 import { errorMessage } from '@arkangle/govue-web'
 import type { Status } from '@/types'
 import { ZOOM_MAX } from '@/types'
 
 const props = defineProps<{ status?: Status; error: unknown; fetching: boolean; updatedAt: number }>()
 defineEmits<{ refresh: [] }>()
-
-// NativeSelect hands back the option value as a string.
-const rate = computed({
-  get: () => String(statusRate.value),
-  set: (v: string) => (statusRate.value = Number(v)),
-})
 
 const updated = computed(() => (props.updatedAt ? new Date(props.updatedAt).toLocaleTimeString() : ''))
 
@@ -44,12 +38,7 @@ const rows = computed(() => {
       <Badge v-if="status?.power === 'on'" variant="success">on</Badge>
       <Badge v-else-if="status?.power === 'off'" variant="warning">standby</Badge>
       <div class="ml-auto flex items-center gap-1">
-        <!-- NativeSelect fills its parent's width, so the wrapper sets it. -->
-        <div class="w-20 shrink-0">
-          <NativeSelect v-model="rate" class="h-8 text-xs" aria-label="Auto-refresh rate" title="Auto-refresh rate">
-            <option v-for="r in statusRates" :key="r.ms" :value="String(r.ms)">{{ r.label }}</option>
-          </NativeSelect>
-        </div>
+        <RateSelect v-model="statusRate" />
         <Button
           variant="ghost"
           size="icon-sm"

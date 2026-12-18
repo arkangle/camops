@@ -16,6 +16,7 @@ services:
       - GOOSE_MIGRATION_DIR=/opt/app/db/migrations
       - LOG_LEVEL=${LOG_LEVEL:-info}
       - CAMCTL_HOST=cam-1
+      - ATEMCTL_HOST=atem
     volumes:
       - ./src:/opt/app
       - go-data:/go/pkg
@@ -27,6 +28,7 @@ services:
       - cam-1
       - cam-2
       - cam-3
+      - atem
 
   test:
     build:
@@ -111,6 +113,18 @@ services:
       CAMEMU_LATENCY: "200ms"
     ports:
       - "8083:8080"
+
+  # Virtual ATEM switcher (program/preview, cut, auto). Page: http://localhost:8084
+  atem:
+    build:
+      context: .
+      dockerfile: docker/atememu/Dockerfile
+    image: camops/atememu:latest
+    restart: unless-stopped
+    environment:
+      ATEMEMU_NAME: "ATEM Mini Pro (emulator)"
+    ports:
+      - "8084:8080"
 
 volumes:
   pgsql-data-19:

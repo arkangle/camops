@@ -13,6 +13,8 @@ export interface Camera {
   timeout_ms: number
   retries: number
   description: string
+  /** ATEM switcher input the camera feeds; 0 for none. */
+  atem_input: number
   created_at: string
   updated_at: string
 }
@@ -27,6 +29,7 @@ export interface CameraCreate {
   timeout_ms?: number
   retries?: number
   description?: string
+  atem_input?: number
 }
 
 export type CameraPatch = Partial<CameraCreate>
@@ -120,4 +123,32 @@ export interface ButtonBody {
 export interface ButtonRun {
   button: BroadcastButton
   results: { camera: string; error?: string }[]
+}
+
+// ---- ATEM switcher ---------------------------------------------------------------
+
+export interface AtemSettings {
+  host: string
+  port: number
+}
+
+export interface AtemInput {
+  number: number
+  name: string
+  short_name: string
+  /** Slug of the camera on this input. */
+  camera: string | null
+}
+
+export interface AtemState {
+  configured: boolean
+  connected: boolean
+  address: string
+  product: string
+  inputs: AtemInput[]
+  program: number | null
+  preview: number | null
+  in_transition: boolean
+  /** 0-10000 while in_transition. */
+  position: number
 }

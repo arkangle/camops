@@ -23,6 +23,7 @@ type Camera struct {
 	TimeoutMs   int       `json:"timeout_ms" doc:"Reply timeout per attempt, in milliseconds" example:"2000"`
 	Retries     int       `json:"retries" doc:"Resends after a timeout" example:"0"`
 	Description string    `json:"description" doc:"Free-form notes"`
+	AtemInput   int       `json:"atem_input" doc:"ATEM switcher input the camera feeds; 0 for none" example:"1"`
 	CreatedAt   time.Time `json:"created_at" doc:"Creation time"`
 	UpdatedAt   time.Time `json:"updated_at" doc:"Last update time"`
 }
@@ -32,6 +33,9 @@ func toCamera(c db.Camera) Camera {
 		Slug: c.Slug, Name: c.Name, Host: c.Host, Framing: c.Framing, Port: c.Port,
 		Address: int(c.Address), TimeoutMs: int(c.TimeoutMs), Retries: int(c.Retries),
 		Description: c.Description, CreatedAt: c.CreatedAt.Time, UpdatedAt: c.UpdatedAt.Time,
+	}
+	if c.AtemInput != nil {
+		out.AtemInput = int(*c.AtemInput)
 	}
 	return out
 }
@@ -47,6 +51,7 @@ type CameraCreate struct {
 	TimeoutMs   int    `json:"timeout_ms,omitempty" minimum:"50" maximum:"60000" default:"2000" doc:"Reply timeout per attempt, in milliseconds"`
 	Retries     int    `json:"retries,omitempty" minimum:"0" maximum:"10" default:"0" doc:"Resends after a timeout"`
 	Description string `json:"description,omitempty" maxLength:"2000" doc:"Free-form notes"`
+	AtemInput   int    `json:"atem_input,omitempty" minimum:"0" maximum:"40" doc:"ATEM switcher input the camera feeds; 0 for none"`
 }
 
 // CameraPatch is the body of PATCH /cameras/{slug}; omitted fields are kept.
@@ -60,6 +65,16 @@ type CameraPatch struct {
 	TimeoutMs   *int    `json:"timeout_ms,omitempty" minimum:"50" maximum:"60000"`
 	Retries     *int    `json:"retries,omitempty" minimum:"0" maximum:"10"`
 	Description *string `json:"description,omitempty" maxLength:"2000"`
+	AtemInput   *int    `json:"atem_input,omitempty" minimum:"0" maximum:"40" doc:"ATEM switcher input; 0 removes it"`
+}
+
+// atemInput maps the API's 0-for-none input to the nullable column.
+func atemInput(n int) *int32 {
+	if n == 0 {
+		return nil
+	}
+	v := int32(n)
+	return &v
 }
 
 // portOrDefault returns port, or the framing's default UDP port when port is 0.
@@ -73,10 +88,13 @@ func portOrDefault(port int32, framing string) int32 {
 	return visca.DefaultPortIP
 }
 
-// dbError maps database errors (duplicate slug) to HTTP errors.
+// dbError maps database errors (duplicate slug or ATEM input) to HTTP errors.
 func dbError(err error, slug string) error {
 	var pe *pgconn.PgError
 	if errors.As(err, &pe) && pe.Code == "23505" { // unique_violation
+		if pe.ConstraintName == "cameras_atem_input_key" {
+			return huma.Error409Conflict("another camera already uses that ATEM input")
+		}
 		return huma.Error409Conflict("a camera with slug " + slug + " already exists")
 	}
 	return err
@@ -113,7 +131,7 @@ func (s *Server) registerCameras(api huma.API) {
 		row, err := s.q.CreateCamera(ctx, db.CreateCameraParams{
 			Slug: b.Slug, Name: b.Name, Host: b.Host, Port: portOrDefault(b.Port, b.Framing), Framing: b.Framing,
 			Address: int32(b.Address), TimeoutMs: int32(b.TimeoutMs), Retries: int32(b.Retries),
-			Description: b.Description,
+			Description: b.Description, AtemInput: atemInput(b.AtemInput),
 		})
 		if err != nil {
 			return nil, dbError(err, b.Slug)
@@ -146,6 +164,10 @@ func (s *Server) registerCameras(api huma.API) {
 			p := db.UpdateCameraParams{
 				ID: row.ID, Slug: row.Slug, Name: row.Name, Host: row.Host, Port: row.Port, Framing: row.Framing,
 				Address: row.Address, TimeoutMs: row.TimeoutMs, Retries: row.Retries, Description: row.Description,
+				AtemInput: row.AtemInput,
+			}
+			if b.AtemInput != nil {
+				p.AtemInput = atemInput(*b.AtemInput)
 			}
 			set(&p.Slug, b.Slug)
 			set(&p.Name, b.Name)

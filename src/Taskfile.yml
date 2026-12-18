@@ -5,6 +5,7 @@ version: '3'
 
 vars:
   CAMCTL: go run ./cmd/camctl/main.go
+  ATEMCTL: go run ./cmd/atemctl
 
 tasks:
   # ---- go -------------------------------------------------------------------
@@ -88,6 +89,13 @@ tasks:
     desc: 'Run camctl over raw VISCA (udp/1259), e.g. task cli:raw -- power status'
     cmds:
       - '{{.CAMCTL}} --framing raw {{.CLI_ARGS}}'
+
+  # ---- atemctl (ATEMCTL_HOST=atem from the compose env) --------------------
+
+  atem:
+    desc: 'Run atemctl, e.g. task atem -- preview 2, task atem -- auto --wait'
+    cmds:
+      - '{{.ATEMCTL}} {{.CLI_ARGS}}'
 
   status:
     desc: Query power, zoom, focus and pan/tilt state

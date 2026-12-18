@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"camera-control/internal/atem"
 	"camera-control/internal/camera"
 	"camera-control/internal/db"
 	"camera-control/internal/visca"
@@ -56,11 +57,13 @@ type Server struct {
 	db   *pgxpool.Pool // for transactions
 	q    *db.Queries
 	pool *camera.Pool
+	atem *atem.Switcher
 }
 
 // New builds the HTTP handler: the API under Prefix, the OpenAPI spec at
-// /openapi.{json,yaml}, the docs at /docs, and /healthz.
-func New(dbpool *pgxpool.Pool, pool *camera.Pool) http.Handler {
+// /openapi.{json,yaml}, the docs at /docs, and /healthz. sw is the ATEM
+// switcher connection; the caller configures it from the saved settings.
+func New(dbpool *pgxpool.Pool, pool *camera.Pool, sw *atem.Switcher) http.Handler {
 	mux := http.NewServeMux()
 	cfg := huma.DefaultConfig("Camera Control API", "1.0.0")
 	cfg.Info.Description = description
@@ -78,11 +81,12 @@ func New(dbpool *pgxpool.Pool, pool *camera.Pool) http.Handler {
 		{Name: "Settings", Description: "Adjustable 0-255 values: iris, shutter, gain, bright, expcomp, rgain, bgain. Which ones take effect depends on the exposure / white balance mode."},
 		{Name: "System", Description: "Interface and protocol housekeeping."},
 		{Name: "Raw", Description: "Send arbitrary VISCA messages."},
+		{Name: "ATEM", Description: "The ATEM switcher: which input is on program (live) and on preview, and switching between them. Cameras map to switcher inputs with their `atem_input`."},
 		{Name: "Broadcasts", Description: "Saved multi-camera setups: their cameras and named buttons (shots) that recall or store positions on one or several cameras."},
 	}
 	api := humago.New(mux, cfg)
 
-	s := &Server{db: dbpool, q: db.New(dbpool), pool: pool}
+	s := &Server{db: dbpool, q: db.New(dbpool), pool: pool, atem: sw}
 	s.registerCameras(api)
 	s.registerPower(api)
 	s.registerZoom(api)
@@ -96,6 +100,7 @@ func New(dbpool *pgxpool.Pool, pool *camera.Pool) http.Handler {
 	s.registerSystem(api)
 	s.registerRaw(api)
 	s.registerBroadcasts(api)
+	s.registerAtem(api)
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if err := dbpool.Ping(r.Context()); err != nil {

@@ -5,6 +5,7 @@ import AppShell, { type NavLink } from '@arkangle/govue-web/components/AppShell.
 const links: NavLink[] = [
   { to: '/cameras', label: 'Cameras' },
   { to: '/broadcasts', label: 'Broadcasts' },
+  { to: '/atem', label: 'Switcher' },
 ]
 </script>
 

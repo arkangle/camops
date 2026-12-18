@@ -9,7 +9,8 @@ import QueryState from '@arkangle/govue-web/components/QueryState.vue'
 import MutationError from '@arkangle/govue-web/components/MutationError.vue'
 import IconButton from '@arkangle/govue-web/components/IconButton.vue'
 import { Button } from '@arkangle/govue-web/ui/button'
-import { NativeSelect } from '@arkangle/govue-web/ui/native-select'
+import AtemPanel from '@/components/AtemPanel.vue'
+import RateSelect from '@/components/RateSelect.vue'
 import CameraTile from '@/components/CameraTile.vue'
 import PanTiltPanel from '@/components/PanTiltPanel.vue'
 import ZoomFocusPanel from '@/components/ZoomFocusPanel.vue'
@@ -17,7 +18,7 @@ import ShotButtons from '@/components/ShotButtons.vue'
 import { cameraApi, getBroadcast } from '@/lib/api'
 import { presetsKey, useCommand } from '@/lib/useCommand'
 import { usePtzf } from '@/lib/usePtzf'
-import { statusRate, statusRates } from '@/lib/statusRate'
+import { statusRate } from '@/lib/statusRate'
 
 const props = defineProps<{ id: number }>()
 const route = useRoute()
@@ -68,11 +69,6 @@ async function recallPreset(slug: string, n: number) {
   queryClient.invalidateQueries({ queryKey: presetsKey(slug) })
 }
 
-// NativeSelect hands back the option value as a string.
-const rate = computed({
-  get: () => String(statusRate.value),
-  set: (v: string) => (statusRate.value = Number(v)),
-})
 const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 'active' })
 </script>
 
@@ -99,6 +95,7 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
         </p>
 
         <div v-else class="flex flex-col gap-6">
+          <AtemPanel :cameras="data.cameras" />
           <ShotButtons :broadcast="data" />
 
           <div class="flex flex-wrap items-center gap-2">
@@ -108,12 +105,7 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
               {{ showCameras ? 'Hide cameras & controls' : 'Show cameras & controls' }}
             </Button>
             <template v-if="showCameras">
-              <!-- NativeSelect fills its parent's width, so the wrapper sets it. -->
-              <div class="w-20 shrink-0">
-                <NativeSelect v-model="rate" class="h-8 text-xs" aria-label="Auto-refresh rate" title="Auto-refresh rate">
-                  <option v-for="r in statusRates" :key="r.ms" :value="String(r.ms)">{{ r.label }}</option>
-                </NativeSelect>
-              </div>
+              <RateSelect v-model="statusRate" label="Camera auto-refresh rate" />
               <Button variant="ghost" size="icon-sm" aria-label="Refresh all cameras" title="Refresh all cameras" @click="refreshAll">
                 <RefreshCw />
               </Button>

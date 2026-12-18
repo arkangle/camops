@@ -1,6 +1,8 @@
 import { api as govueApi, ApiError, type ApiOptions } from '@arkangle/govue-web'
 import type {
   AEMode,
+  AtemSettings,
+  AtemState,
   Broadcast,
   BroadcastBody,
   BroadcastButton,
@@ -150,3 +152,13 @@ export const orderButtons = (id: number, ids: number[]) =>
   request<Broadcast>(`/broadcasts/${id}/buttons/order`, { method: 'PUT', body: { ids } })
 export const recallButton = (id: number, bid: number) => post<ButtonRun>(`/broadcasts/${id}/buttons/${bid}/recall`)
 export const storeButton = (id: number, bid: number) => post<ButtonRun>(`/broadcasts/${id}/buttons/${bid}/store`)
+
+// ---- ATEM switcher ---------------------------------------------------------------
+
+export const getAtem = () => get<AtemState>('/atem')
+export const getAtemSettings = () => get<AtemSettings>('/atem/settings')
+export const setAtemSettings = (body: AtemSettings) => request<AtemSettings>('/atem/settings', { method: 'PUT', body })
+export const atemPreview = (input: number) => post<AtemState>(`/atem/preview/${input}`)
+export const atemProgram = (input: number) => post<AtemState>(`/atem/program/${input}`)
+export const atemCut = () => post<AtemState>('/atem/cut')
+export const atemAuto = () => post<AtemState>('/atem/auto')

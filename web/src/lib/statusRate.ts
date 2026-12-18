@@ -15,3 +15,10 @@ export const statusRates = [
 // renamed from 'camops.statusRate' (default 5s, which browsers had saved) so
 // everyone starts at Off once.
 export const statusRate = useLocalStorage<number>('camops.statusRate2', 0)
+
+// How often the switcher's program/preview (tally) is re-read; separate from
+// the cameras' rate. Default Off, like the cameras: it is read when a page
+// opens, after each switch, and on Refresh. The key was renamed from
+// 'camops.atemRate' (default 1s, which browsers had saved) so everyone starts
+// at Off once.
+export const atemRate = useLocalStorage<number>('camops.atemRate2', 0)

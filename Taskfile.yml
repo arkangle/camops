@@ -1,13 +1,15 @@
 version: '3'
 
 # Everything runs in docker compose: the API (app, with air live reload),
-# the web UI (web, vite), Postgres (db) and the virtual cameras (cam-1, cam-2, cam-3). Go, goose and sqlc run inside
+# the web UI (web, vite), Postgres (db), the virtual cameras (cam-1, cam-2, cam-3) and the virtual
+# ATEM switcher (atem). Go, goose and sqlc run inside
 # the app container; most tasks here forward to src/Taskfile.yml there.
 #
-#   task up                         # start app + db + cam-1..cam-3
+#   task up                         # start app + db + cam-1..cam-3 + atem
 #   task migrate                    # apply database migrations
-#   task seed -- local              # register cam-1..cam-3 in the database
+#   task seed -- local              # register cam-1..cam-3 and the atem in the database
 #   task cli -- zoom tele --for 1s  # run camctl against cam-1
+#   task atem -- cut                # run atemctl against the virtual switcher
 #   task psql                       # database shell
 #   task down
 
@@ -29,10 +31,10 @@ tasks:
   # ---- stack ----------------------------------------------------------------
 
   up:
-    desc: Build and start the API (air), the web UI, Postgres and the virtual cameras
+    desc: Build and start the API (air), the web UI, Postgres, the virtual cameras and switcher
     cmds:
       - docker compose up -d --build
-      - 'echo "web UI: {{.WEB_URL}}   API docs: {{.API_URL}}/docs   virtual cameras: http://localhost:8081-8083"'
+      - 'echo "web UI: {{.WEB_URL}}   API docs: {{.API_URL}}/docs   virtual cameras: http://localhost:8081-8083   virtual ATEM: http://localhost:8084"'
     silent: true
 
   down:
@@ -161,6 +163,18 @@ tasks:
     desc: 'Run camctl over raw VISCA (udp/1259), e.g. task cli:raw -- power status'
     cmds:
       - '{{.RUN}} cli:raw -- {{.CLI_ARGS}}'
+
+  # ---- atemctl (in the app container, against the virtual switcher) --------
+
+  atem:
+    desc: 'Run atemctl against the atem service, e.g. task atem -- preview 2, task atem -- cut'
+    cmds:
+      - '{{.RUN}} atem -- {{.CLI_ARGS}}'
+
+  atem:status:
+    desc: Show the switcher's program, preview and inputs with atemctl
+    cmds:
+      - '{{.RUN}} atem -- status'
 
   help:
     desc: Show camctl help

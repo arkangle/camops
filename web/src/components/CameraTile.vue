@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, toRef } from 'vue'
 import { errorMessage } from '@arkangle/govue-web'
+import TallyBadge from './TallyBadge.vue'
 import { usePresets, usePtzf } from '@/lib/usePtzf'
 import { ZOOM_MAX, type Camera } from '@/types'
 
@@ -42,6 +43,7 @@ const more = computed(() => Math.max(0, (presets.data.value?.length ?? 0) - MAX_
         {{ index + 1 }}
       </span>
       <span class="min-w-0 flex-1 truncate font-medium">{{ camera.name }}</span>
+      <TallyBadge :slug="camera.slug" />
       <span
         class="size-2 shrink-0 rounded-full transition-colors"
         :class="live.error.value ? 'bg-destructive' : live.isFetching.value ? 'bg-primary' : 'bg-muted'"

@@ -22,7 +22,7 @@ async function loadBacklight() {
 }
 async function setBacklight(on: boolean) {
   backlight.value = on
-  await props.cmd.run(() => props.api.setBacklight(onOff(on)))
+  await props.cmd.run(() => props.api.setBacklight(onOff(on)), { refresh: false })
   await loadBacklight()
 }
 
@@ -78,7 +78,7 @@ onMounted(() => {
         <span class="w-32 font-medium">Mode</span>
         <NativeSelect
           :model-value="status?.ae_mode ?? ''"
-          @update:model-value="(v) => cmd.run(() => api.setExposureMode(v as AEMode))"
+          @update:model-value="(v) => cmd.run(() => api.setExposureMode(v as AEMode), { refresh: ['ae'] })"
         >
           <option v-if="!status?.ae_mode" value="" disabled>—</option>
           <option v-for="m in aeModes" :key="m" :value="m">{{ m }}</option>
@@ -90,8 +90,8 @@ onMounted(() => {
       </label>
       <div class="flex items-center gap-3 text-sm">
         <span class="w-32 font-medium">Exp. compensation</span>
-        <Button size="sm" variant="outline" @click="cmd.run(() => api.setExposureComp('on'))">On</Button>
-        <Button size="sm" variant="outline" @click="cmd.run(() => api.setExposureComp('off'))">Off</Button>
+        <Button size="sm" variant="outline" @click="cmd.run(() => api.setExposureComp('on'), { refresh: false })">On</Button>
+        <Button size="sm" variant="outline" @click="cmd.run(() => api.setExposureComp('off'), { refresh: false })">Off</Button>
       </div>
     </Card>
 
@@ -101,7 +101,7 @@ onMounted(() => {
         <span class="w-32 font-medium">White balance</span>
         <NativeSelect
           :model-value="status?.wb_mode ?? ''"
-          @update:model-value="(v) => cmd.run(() => api.setWBMode(v as WBMode))"
+          @update:model-value="(v) => cmd.run(() => api.setWBMode(v as WBMode), { refresh: ['wb'] })"
         >
           <option v-if="!status?.wb_mode" value="" disabled>—</option>
           <option v-for="m in wbModes" :key="m" :value="m">{{ m }}</option>
@@ -109,14 +109,14 @@ onMounted(() => {
       </label>
       <div class="flex items-center gap-3 text-sm">
         <span class="w-32 font-medium">Calibrate</span>
-        <Button size="sm" variant="outline" @click="cmd.run(() => api.wbOnePush())">One-push WB</Button>
+        <Button size="sm" variant="outline" @click="cmd.run(() => api.wbOnePush(), { refresh: false })">One-push WB</Button>
       </div>
       <label class="flex items-center gap-3 text-sm">
         <span class="w-32 font-medium">Mirror</span>
         <Switch
           :model-value="status?.mirror === 'on'"
           :disabled="!status?.mirror"
-          @update:model-value="(v: boolean) => cmd.run(() => api.setMirror(onOff(v)))"
+          @update:model-value="(v: boolean) => cmd.run(() => api.setMirror(onOff(v)), { refresh: ['mirror'] })"
         />
       </label>
       <label class="flex items-center gap-3 text-sm">
@@ -124,7 +124,7 @@ onMounted(() => {
         <Switch
           :model-value="status?.flip === 'on'"
           :disabled="!status?.flip"
-          @update:model-value="(v: boolean) => cmd.run(() => api.setFlip(onOff(v)))"
+          @update:model-value="(v: boolean) => cmd.run(() => api.setFlip(onOff(v)), { refresh: ['flip'] })"
         />
       </label>
     </Card>

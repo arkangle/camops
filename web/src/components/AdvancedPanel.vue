@@ -64,7 +64,7 @@ const system = [
   <Card>
     <h3 class="text-sm font-semibold">System</h3>
     <div class="flex flex-wrap gap-2">
-      <Button v-for="s in system" :key="s.label" variant="outline" size="sm" @click="cmd.run(s.run)">
+      <Button v-for="s in system" :key="s.label" variant="outline" size="sm" @click="cmd.run(s.run, { refresh: false })">
         {{ s.label }}
       </Button>
     </div>

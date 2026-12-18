@@ -62,6 +62,16 @@ export function cameraApi(slug: string) {
   return {
     status: () => get<Status>(`${c}/status`),
 
+    // Single-area reads, for refreshing only what a command changed.
+    getPower: () => get<{ state: OnOff }>(`${c}/power`),
+    getPanTilt: () => get<{ pan: number; tilt: number }>(`${c}/pantilt`),
+    getZoom: () => get<{ position: number }>(`${c}/zoom`),
+    getFocus: () => get<{ mode: FocusMode; position: number }>(`${c}/focus`),
+    getExposureMode: () => get<{ mode: AEMode }>(`${c}/exposure/mode`),
+    getWBMode: () => get<{ mode: WBMode }>(`${c}/white-balance/mode`),
+    getMirror: () => get<{ state: OnOff }>(`${c}/image/mirror`),
+    getFlip: () => get<{ state: OnOff }>(`${c}/image/flip`),
+
     setPower: (state: OnOff) => put(`${c}/power`, { state }),
 
     panTiltMove: (direction: Direction, pan_speed: number, tilt_speed: number) =>

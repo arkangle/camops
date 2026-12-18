@@ -28,7 +28,7 @@ function preset(): number | null {
 async function recall(p: number) {
   last.value = p
   lastAction.value = 'recall'
-  await props.cmd.run(() => props.api.presetRecall(p))
+  await props.cmd.run(() => props.api.presetRecall(p), { refresh: ['pantilt', 'zoom', 'focus'] })
 }
 
 // Stores the camera's current position as preset p, asking first if Confirm? is ticked.
@@ -43,7 +43,7 @@ async function storePreset(p: number) {
   if (!ok) return
   last.value = p
   lastAction.value = 'store'
-  await props.cmd.run(() => props.api.presetStore(p))
+  await props.cmd.run(() => props.api.presetStore(p), { refresh: false })
 }
 
 // Quick buttons: a click recalls; holding one for HOLD_MS
@@ -111,7 +111,7 @@ async function clear() {
   if (!ok) return
   last.value = p
   lastAction.value = 'clear'
-  await props.cmd.run(() => props.api.presetClear(p))
+  await props.cmd.run(() => props.api.presetClear(p), { refresh: false })
 }
 </script>
 

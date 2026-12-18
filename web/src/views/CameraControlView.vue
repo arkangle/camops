@@ -22,7 +22,7 @@ const props = defineProps<{ slug: string }>()
 const slug = toRef(props, 'slug')
 
 const api = computed(() => cameraApi(slug.value))
-const cmd = useCommand(slug)
+const cmd = useCommand(slug, api)
 
 const camera = useQuery({ queryKey: computed(() => ['camera', slug.value]), queryFn: () => getCamera(slug.value) })
 
@@ -60,7 +60,7 @@ const power = computed(() => status.data.value?.power)
           <Switch
             :model-value="power === 'on'"
             :disabled="!power"
-            @update:model-value="(on: boolean) => cmd.run(() => api.setPower(on ? 'on' : 'off'))"
+            @update:model-value="(on: boolean) => cmd.run(() => api.setPower(on ? 'on' : 'off'), { refresh: 'full' })"
           />
         </label>
         <IconButton label="Edit camera" icon="edit" :to="`/cameras/${slug}/edit`" />

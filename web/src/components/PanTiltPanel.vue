@@ -28,7 +28,7 @@ const props = defineProps<{ api: CameraApi; cmd: Command; status?: Status }>()
 const panSpeed = ref(12)
 const tiltSpeed = ref(10)
 
-const hold = useHold(() => props.cmd.run(() => props.api.panTiltStop()))
+const hold = useHold(() => props.cmd.run(() => props.api.panTiltStop(), { refresh: ['pantilt'] }))
 const move = (d: Direction) => () =>
   props.cmd.run(() => props.api.panTiltMove(d, panSpeed.value, tiltSpeed.value), { refresh: false })
 
@@ -62,6 +62,7 @@ function goto(relative: boolean) {
     relative
       ? props.api.panTiltRelative(pan, tilt, panSpeed.value, tiltSpeed.value)
       : props.api.panTiltAbsolute(pan, tilt, panSpeed.value, tiltSpeed.value),
+    { refresh: ['pantilt'] },
   )
 }
 function useCurrent() {
@@ -75,7 +76,7 @@ async function reset() {
     description: 'The head sweeps its full range, then returns.',
     confirmLabel: 'Recalibrate',
   })
-  if (ok) props.cmd.run(() => props.api.panTiltReset())
+  if (ok) props.cmd.run(() => props.api.panTiltReset(), { refresh: ['pantilt'] })
 }
 </script>
 
@@ -91,7 +92,7 @@ async function reset() {
             class="size-14"
             aria-label="Home"
             title="Home"
-            @click="cmd.run(() => api.panTiltHome())"
+            @click="cmd.run(() => api.panTiltHome(), { refresh: ['pantilt'] })"
           >
             <House />
           </Button>

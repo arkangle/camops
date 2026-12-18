@@ -14,7 +14,7 @@ const props = defineProps<{ api: CameraApi; cmd: Command; status?: Status }>()
 
 // ---- zoom
 const zoomSpeed = ref(3)
-const zoomHold = useHold(() => props.cmd.run(() => props.api.zoomStop()))
+const zoomHold = useHold(() => props.cmd.run(() => props.api.zoomStop(), { refresh: ['zoom'] }))
 const zoom = (d: 'tele' | 'wide') => () =>
   props.cmd.run(() => props.api.zoomDrive(d, zoomSpeed.value), { refresh: false })
 
@@ -30,13 +30,13 @@ watch(
 )
 function setZoom() {
   draggingZoom.value = false
-  props.cmd.run(() => props.api.setZoom(zoomTarget.value))
+  props.cmd.run(() => props.api.setZoom(zoomTarget.value), { refresh: ['zoom'] })
 }
 
 // ---- focus
 const manual = computed(() => props.status?.focus_mode === 'manual')
 const focusSpeed = ref(3)
-const focusHold = useHold(() => props.cmd.run(() => props.api.focusStop()))
+const focusHold = useHold(() => props.cmd.run(() => props.api.focusStop(), { refresh: ['focus'] }))
 const focus = (d: 'near' | 'far') => () =>
   props.cmd.run(() => props.api.focusDrive(d, focusSpeed.value), { refresh: false })
 
@@ -50,7 +50,7 @@ watch(
 )
 function setFocus() {
   const n = Number(focusTarget.value)
-  if (Number.isFinite(n)) props.cmd.run(() => props.api.setFocus(n))
+  if (Number.isFinite(n)) props.cmd.run(() => props.api.setFocus(n), { refresh: ['focus'] })
 }
 </script>
 
@@ -93,14 +93,14 @@ function setFocus() {
         <Button
           size="sm"
           :variant="status?.focus_mode === 'auto' ? 'default' : 'outline'"
-          @click="cmd.run(() => api.setFocusMode('auto'))"
+          @click="cmd.run(() => api.setFocusMode('auto'), { refresh: ['focus'] })"
         >
           Auto
         </Button>
         <Button
           size="sm"
           :variant="manual ? 'default' : 'outline'"
-          @click="cmd.run(() => api.setFocusMode('manual'))"
+          @click="cmd.run(() => api.setFocusMode('manual'), { refresh: ['focus'] })"
         >
           Manual
         </Button>
@@ -119,8 +119,8 @@ function setFocus() {
         <Input v-model="focusTarget" type="number" min="0" max="65535" class="w-28" aria-label="Focus position" />
         <Button type="submit" variant="outline" size="sm" :disabled="!manual">Set position</Button>
       </form>
-      <Button variant="outline" size="sm" @click="cmd.run(() => api.focusOnePush())">One-push AF</Button>
-      <Button variant="outline" size="sm" :disabled="!manual" @click="cmd.run(() => api.focusInfinity())">
+      <Button variant="outline" size="sm" @click="cmd.run(() => api.focusOnePush(), { refresh: ['focus'] })">One-push AF</Button>
+      <Button variant="outline" size="sm" :disabled="!manual" @click="cmd.run(() => api.focusInfinity(), { refresh: ['focus'] })">
         Infinity
       </Button>
     </div>

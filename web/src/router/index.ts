@@ -18,6 +18,20 @@ export default createRouter({
       component: () => import('@/views/CameraControlView.vue'),
       props: true,
     },
+    { path: '/broadcasts', name: 'broadcasts', component: () => import('@/views/BroadcastsView.vue') },
+    { path: '/broadcasts/new', name: 'broadcast-new', component: () => import('@/views/BroadcastFormView.vue') },
+    {
+      path: '/broadcasts/:id(\\d+)/edit',
+      name: 'broadcast-edit',
+      component: () => import('@/views/BroadcastFormView.vue'),
+      props: (r) => ({ id: Number(r.params.id) }),
+    },
+    {
+      path: '/broadcasts/:id(\\d+)',
+      name: 'broadcast',
+      component: () => import('@/views/BroadcastView.vue'),
+      props: (r) => ({ id: Number(r.params.id) }),
+    },
     { path: '/:pathMatch(.*)*', redirect: '/cameras' },
   ],
 })

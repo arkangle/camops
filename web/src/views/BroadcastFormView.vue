@@ -1,0 +1,157 @@
+<script setup lang="ts">
+import { computed, reactive, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { ArrowDown, ArrowUp } from '@lucide/vue'
+import PageHeader from '@arkangle/govue-web/components/PageHeader.vue'
+import EntryForm from '@arkangle/govue-web/components/EntryForm.vue'
+import FormField from '@arkangle/govue-web/components/FormField.vue'
+import QueryState from '@arkangle/govue-web/components/QueryState.vue'
+import { Input } from '@arkangle/govue-web/ui/input'
+import { Textarea } from '@arkangle/govue-web/ui/textarea'
+import { Checkbox } from '@arkangle/govue-web/ui/checkbox'
+import { Button } from '@arkangle/govue-web/ui/button'
+import { createBroadcast, getBroadcast, listCameras, updateBroadcast } from '@/lib/api'
+import type { Broadcast } from '@/types'
+
+const props = defineProps<{ id?: number }>()
+const router = useRouter()
+const route = useRoute()
+const queryClient = useQueryClient()
+
+const editing = computed(() => props.id !== undefined)
+// Opened from the list: return there; otherwise to the broadcast.
+const fromList = computed(() => route.query.from === 'list')
+
+const cameras = useQuery({ queryKey: ['cameras'], queryFn: listCameras })
+const broadcast = useQuery({
+  queryKey: computed(() => ['broadcast', props.id]),
+  queryFn: () => getBroadcast(props.id!),
+  enabled: editing,
+})
+
+const form = reactive({ name: '', description: '', cameras: [] as string[] })
+
+watch(
+  () => broadcast.data.value,
+  (b) => {
+    if (!b) return
+    form.name = b.name
+    form.description = b.description
+    form.cameras = b.cameras.map((c) => c.slug)
+  },
+  { immediate: true },
+)
+
+const nameOf = (slug: string) => cameras.data.value?.find((c) => c.slug === slug)?.name ?? slug
+
+function toggle(slug: string, on: boolean | 'indeterminate') {
+  form.cameras = on === true ? [...form.cameras, slug] : form.cameras.filter((s) => s !== slug)
+}
+
+function move(i: number, by: number) {
+  const list = [...form.cameras]
+  const j = i + by
+  if (j < 0 || j >= list.length) return
+  ;[list[i], list[j]] = [list[j]!, list[i]!]
+  form.cameras = list
+}
+
+const save = useMutation({
+  mutationFn: (): Promise<Broadcast> => {
+    const body = { name: form.name.trim(), description: form.description, cameras: form.cameras }
+    return editing.value ? updateBroadcast(props.id!, body) : createBroadcast(body)
+  },
+  onSuccess: (b) => {
+    queryClient.invalidateQueries({ queryKey: ['broadcasts'] })
+    queryClient.setQueryData(['broadcast', b.id], b)
+    router.push(editing.value && fromList.value ? '/broadcasts' : `/broadcasts/${b.id}`)
+  },
+})
+
+const removedWithShots = computed(() => {
+  const b = broadcast.data.value
+  if (!b) return []
+  return b.cameras
+    .filter((c) => !form.cameras.includes(c.slug) && b.buttons.some((bt) => bt.shots.some((s) => s.camera === c.slug)))
+    .map((c) => c.name)
+})
+
+function cancel() {
+  router.push(editing.value && !fromList.value ? `/broadcasts/${props.id}` : '/broadcasts')
+}
+</script>
+
+<template>
+  <div class="flex flex-col gap-6">
+    <PageHeader :title="editing ? `Edit ${broadcast.data.value?.name ?? 'broadcast'}` : 'New broadcast'" />
+
+    <QueryState
+      v-if="editing && !broadcast.data.value"
+      :data="broadcast.data.value"
+      :pending="broadcast.isPending.value"
+      :error="broadcast.error.value"
+      fallback="Could not load the broadcast."
+    />
+
+    <EntryForm
+      v-else
+      :submit-label="editing ? 'Save' : 'Create broadcast'"
+      :pending="save.isPending.value"
+      :error="save.error.value"
+      error-fallback="Could not save the broadcast."
+      @submit="save.mutate()"
+      @cancel="cancel"
+    >
+      <FormField label="Name">
+        <Input v-model="form.name" required maxlength="200" placeholder="Sunday service" />
+      </FormField>
+      <FormField label="Description">
+        <Textarea v-model="form.description" maxlength="2000" rows="2" />
+      </FormField>
+
+      <div class="flex flex-col gap-2 text-sm">
+        <span class="font-medium">Cameras</span>
+        <p v-if="cameras.isPending.value" class="muted">Loading cameras…</p>
+        <p v-else-if="!cameras.data.value?.length" class="muted">
+          No cameras registered. <RouterLink to="/cameras/new" class="link">Add one</RouterLink>.
+        </p>
+        <label v-for="c in cameras.data.value" :key="c.slug" class="flex items-center gap-2">
+          <Checkbox
+            :model-value="form.cameras.includes(c.slug)"
+            @update:model-value="(v) => toggle(c.slug, v)"
+          />
+          {{ c.name }} <span class="muted font-mono text-xs">{{ c.slug }}</span>
+        </label>
+      </div>
+
+      <div v-if="form.cameras.length > 1" class="flex flex-col gap-1 text-sm">
+        <span class="font-medium">Order on screen</span>
+        <ol class="flex flex-col gap-1">
+          <li v-for="(slug, i) in form.cameras" :key="slug" class="flex items-center gap-2 rounded-md border px-2 py-1">
+            <span class="num muted w-5">{{ i + 1 }}</span>
+            <span class="flex-1">{{ nameOf(slug) }}</span>
+            <Button type="button" variant="ghost" size="icon-xs" :disabled="i === 0" aria-label="Move up" @click="move(i, -1)">
+              <ArrowUp />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              :disabled="i === form.cameras.length - 1"
+              aria-label="Move down"
+              @click="move(i, 1)"
+            >
+              <ArrowDown />
+            </Button>
+          </li>
+        </ol>
+        <p class="muted text-xs">Keys 1–9 select cameras in this order on the control screen.</p>
+      </div>
+
+      <p v-if="removedWithShots.length" class="error text-sm">
+        Removing {{ removedWithShots.join(', ') }} deletes their shots from this broadcast's buttons.
+      </p>
+    </EntryForm>
+  </div>
+</template>

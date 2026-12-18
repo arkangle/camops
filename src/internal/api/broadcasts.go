@@ -1,0 +1,578 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"camera-control/internal/db"
+	"camera-control/internal/visca"
+)
+
+// BroadcastSummary is a broadcast in the list.
+type BroadcastSummary struct {
+	ID          int64     `json:"id"`
+	Name        string    `json:"name" example:"Sunday service"`
+	Description string    `json:"description"`
+	CameraCount int       `json:"camera_count"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// Broadcast is a broadcast with its cameras (in tile order) and buttons.
+type Broadcast struct {
+	ID          int64     `json:"id"`
+	Name        string    `json:"name" example:"Sunday service"`
+	Description string    `json:"description"`
+	Cameras     []Camera  `json:"cameras"`
+	Buttons     []Button  `json:"buttons"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// Button is a named shot list: recalling it moves every camera in its shots.
+type Button struct {
+	ID       int64  `json:"id"`
+	Name     string `json:"name" example:"Wide"`
+	Position int    `json:"position"`
+	Shots    []Shot `json:"shots"`
+}
+
+// Shot is what one button does to one camera: recall a preset, or move to a
+// stored pan/tilt/zoom (and optionally focus).
+type Shot struct {
+	Camera    string  `json:"camera" doc:"Camera slug" example:"cam-1"`
+	Preset    *int    `json:"preset,omitempty" minimum:"0" maximum:"254" doc:"Recall this camera preset; omit to use the stored position"`
+	Pan       *int    `json:"pan,omitempty" minimum:"-32768" maximum:"32767"`
+	Tilt      *int    `json:"tilt,omitempty" minimum:"-32768" maximum:"32767"`
+	Zoom      *int    `json:"zoom,omitempty" minimum:"0" maximum:"65535"`
+	FocusMode *string `json:"focus_mode,omitempty" enum:"auto,manual" doc:"Focus mode to set; omit to leave focus alone"`
+	Focus     *int    `json:"focus,omitempty" minimum:"0" maximum:"65535" doc:"Focus position, used with manual focus"`
+}
+
+// BroadcastCreate is the body of POST /broadcasts.
+type BroadcastCreate struct {
+	Name        string   `json:"name" minLength:"1" maxLength:"200"`
+	Description string   `json:"description,omitempty" maxLength:"2000"`
+	Cameras     []string `json:"cameras,omitempty" doc:"Camera slugs, in tile order"`
+}
+
+// BroadcastPatch is the body of PATCH /broadcasts/{id}; omitted fields are kept.
+type BroadcastPatch struct {
+	Name        *string   `json:"name,omitempty" minLength:"1" maxLength:"200"`
+	Description *string   `json:"description,omitempty" maxLength:"2000"`
+	Cameras     *[]string `json:"cameras,omitempty" doc:"Camera slugs, in tile order. Shots on cameras left out are deleted."`
+}
+
+// ButtonBody is the body of POST and PATCH on buttons.
+type ButtonBody struct {
+	Name  string `json:"name" minLength:"1" maxLength:"100"`
+	Shots []Shot `json:"shots" doc:"At most one shot per camera; every camera must be in the broadcast"`
+}
+
+// ShotResult reports one camera's outcome of a recall or store.
+type ShotResult struct {
+	Camera string `json:"camera"`
+	Error  string `json:"error,omitempty"`
+}
+
+// ButtonRun is the response of recall and store.
+type ButtonRun struct {
+	Button  Button       `json:"button"`
+	Results []ShotResult `json:"results"`
+}
+
+// BroadcastInput is embedded in per-broadcast requests.
+type BroadcastInput struct {
+	ID int64 `path:"id" doc:"Broadcast id"`
+}
+
+// ButtonInput is embedded in per-button requests.
+type ButtonInput struct {
+	ID  int64 `path:"id" doc:"Broadcast id"`
+	BID int64 `path:"bid" doc:"Button id"`
+}
+
+func ptrInt(p *int32) *int {
+	if p == nil {
+		return nil
+	}
+	v := int(*p)
+	return &v
+}
+
+func ptrInt32(p *int) *int32 {
+	if p == nil {
+		return nil
+	}
+	v := int32(*p)
+	return &v
+}
+
+func toText(p *string) pgtype.Text {
+	if p == nil {
+		return pgtype.Text{}
+	}
+	return pgtype.Text{String: *p, Valid: true}
+}
+
+func toShot(r db.ListBroadcastShotsRow) Shot {
+	sh := Shot{Camera: r.CameraSlug, Preset: ptrInt(r.Preset), Pan: ptrInt(r.Pan), Tilt: ptrInt(r.Tilt),
+		Zoom: ptrInt(r.Zoom), Focus: ptrInt(r.Focus)}
+	if r.FocusMode.Valid {
+		m := r.FocusMode.String
+		sh.FocusMode = &m
+	}
+	return sh
+}
+
+// getBroadcast loads a broadcast row, mapping a miss to 404.
+func (s *Server) getBroadcast(ctx context.Context, q *db.Queries, id int64) (db.Broadcast, error) {
+	b, err := q.GetBroadcast(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return b, huma.Error404NotFound(fmt.Sprintf("broadcast %d not found", id))
+	}
+	return b, err
+}
+
+// getButton loads a button of a broadcast, mapping a miss to 404.
+func (s *Server) getButton(ctx context.Context, q *db.Queries, id, bid int64) (db.BroadcastButton, error) {
+	b, err := q.GetBroadcastButton(ctx, db.GetBroadcastButtonParams{ID: bid, BroadcastID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return b, huma.Error404NotFound(fmt.Sprintf("button %d not found in broadcast %d", bid, id))
+	}
+	return b, err
+}
+
+// loadBroadcast assembles a broadcast with its cameras, buttons and shots.
+func (s *Server) loadBroadcast(ctx context.Context, id int64) (Broadcast, error) {
+	b, err := s.getBroadcast(ctx, s.q, id)
+	if err != nil {
+		return Broadcast{}, err
+	}
+	cams, err := s.q.ListBroadcastCameras(ctx, id)
+	if err != nil {
+		return Broadcast{}, err
+	}
+	buttons, err := s.q.ListBroadcastButtons(ctx, id)
+	if err != nil {
+		return Broadcast{}, err
+	}
+	shots, err := s.q.ListBroadcastShots(ctx, id)
+	if err != nil {
+		return Broadcast{}, err
+	}
+	out := Broadcast{ID: b.ID, Name: b.Name, Description: b.Description, CreatedAt: b.CreatedAt.Time,
+		UpdatedAt: b.UpdatedAt.Time, Cameras: make([]Camera, 0, len(cams)), Buttons: make([]Button, 0, len(buttons))}
+	for _, c := range cams {
+		out.Cameras = append(out.Cameras, toCamera(c))
+	}
+	byButton := map[int64][]Shot{}
+	for _, r := range shots {
+		byButton[r.ButtonID] = append(byButton[r.ButtonID], toShot(r))
+	}
+	for _, bt := range buttons {
+		sh := byButton[bt.ID]
+		if sh == nil {
+			sh = []Shot{}
+		}
+		out.Buttons = append(out.Buttons, Button{ID: bt.ID, Name: bt.Name, Position: int(bt.Position), Shots: sh})
+	}
+	return out, nil
+}
+
+// loadButton returns one button of a loaded broadcast.
+func (s *Server) loadButton(ctx context.Context, id, bid int64) (Button, error) {
+	b, err := s.loadBroadcast(ctx, id)
+	if err != nil {
+		return Button{}, err
+	}
+	for _, bt := range b.Buttons {
+		if bt.ID == bid {
+			return bt, nil
+		}
+	}
+	return Button{}, huma.Error404NotFound(fmt.Sprintf("button %d not found in broadcast %d", bid, id))
+}
+
+// inTx runs fn in a transaction.
+func (s *Server) inTx(ctx context.Context, fn func(q *db.Queries) error) error {
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error { return fn(s.q.WithTx(tx)) })
+}
+
+// setCameras replaces a broadcast's cameras (in order) and drops shots on
+// cameras no longer in it.
+func (s *Server) setCameras(ctx context.Context, q *db.Queries, id int64, slugs []string) error {
+	if err := q.ClearBroadcastCameras(ctx, id); err != nil {
+		return err
+	}
+	seen := map[string]bool{}
+	for i, slug := range slugs {
+		if seen[slug] {
+			return huma.Error422UnprocessableEntity("camera " + slug + " is listed twice")
+		}
+		seen[slug] = true
+		cam, err := q.GetCameraBySlug(ctx, slug)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return huma.Error422UnprocessableEntity("camera " + slug + " not found")
+		} else if err != nil {
+			return err
+		}
+		if err := q.AddBroadcastCamera(ctx, db.AddBroadcastCameraParams{BroadcastID: id, CameraID: cam.ID, Position: int32(i)}); err != nil {
+			return err
+		}
+	}
+	return q.DeleteShotsNotInBroadcast(ctx, id)
+}
+
+// setShots replaces a button's shots after validating them against the
+// broadcast's cameras.
+func (s *Server) setShots(ctx context.Context, q *db.Queries, broadcastID, buttonID int64, shots []Shot) error {
+	cams, err := q.ListBroadcastCameras(ctx, broadcastID)
+	if err != nil {
+		return err
+	}
+	ids := map[string]int64{}
+	for _, c := range cams {
+		ids[c.Slug] = c.ID
+	}
+	if err := q.ClearButtonShots(ctx, buttonID); err != nil {
+		return err
+	}
+	seen := map[string]bool{}
+	for _, sh := range shots {
+		camID, ok := ids[sh.Camera]
+		if !ok {
+			return huma.Error422UnprocessableEntity("camera " + sh.Camera + " is not in this broadcast")
+		}
+		if seen[sh.Camera] {
+			return huma.Error422UnprocessableEntity("camera " + sh.Camera + " has more than one shot")
+		}
+		seen[sh.Camera] = true
+		if sh.Preset == nil && (sh.Pan == nil || sh.Tilt == nil || sh.Zoom == nil) {
+			return huma.Error422UnprocessableEntity("shot for " + sh.Camera + " needs a preset, or pan, tilt and zoom")
+		}
+		if err := q.AddButtonShot(ctx, db.AddButtonShotParams{ButtonID: buttonID, CameraID: camID,
+			Preset: ptrInt32(sh.Preset), Pan: ptrInt32(sh.Pan), Tilt: ptrInt32(sh.Tilt), Zoom: ptrInt32(sh.Zoom),
+			FocusMode: toText(sh.FocusMode), Focus: ptrInt32(sh.Focus)}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// eachShot runs fn for every shot concurrently (one camera each) and collects
+// the per-camera outcome.
+func (s *Server) eachShot(ctx context.Context, shots []Shot, fn func(db.Camera, Shot) error) []ShotResult {
+	results := make([]ShotResult, len(shots))
+	var wg sync.WaitGroup
+	for i, sh := range shots {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			results[i].Camera = sh.Camera
+			cam, err := s.camera(ctx, sh.Camera)
+			if err == nil {
+				err = fn(cam, sh)
+			}
+			if err != nil {
+				results[i].Error = httpError(err, "").Error()
+			}
+		}()
+	}
+	wg.Wait()
+	return results
+}
+
+// recallShot moves one camera to a shot.
+func (s *Server) recallShot(ctx context.Context, cam db.Camera, sh Shot) error {
+	if sh.Preset != nil {
+		return s.presetRecall(ctx, cam, *sh.Preset)
+	}
+	cmds := []visca.Command{
+		visca.PanTiltAbsolute(defaultPanSpeed, defaultTiltSpeed, int16(*sh.Pan), int16(*sh.Tilt)),
+		visca.ZoomDirect(uint16(*sh.Zoom)),
+	}
+	if sh.FocusMode != nil {
+		if *sh.FocusMode == visca.FocusManual.String() {
+			cmds = append(cmds, visca.FocusModeCmd(visca.FocusManual))
+			if sh.Focus != nil {
+				cmds = append(cmds, visca.FocusDirect(uint16(*sh.Focus)))
+			}
+		} else {
+			cmds = append(cmds, visca.FocusModeCmd(visca.FocusAuto))
+		}
+	}
+	return s.pool.With(ctx, cam, func(c *visca.Client) error {
+		for _, cmd := range cmds {
+			if err := c.Do(ctx, cmd); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// storeShot saves a camera's current state into a shot: a preset shot stores
+// the camera preset; a position shot reads pan/tilt/zoom/focus into the button.
+func (s *Server) storeShot(ctx context.Context, buttonID int64, cam db.Camera, sh Shot) error {
+	if sh.Preset != nil {
+		return s.presetStore(ctx, cam, *sh.Preset)
+	}
+	var p db.SetShotPositionParams
+	err := s.pool.With(ctx, cam, func(c *visca.Client) error {
+		pan, tilt, err := c.PanTiltPosition(ctx)
+		if err != nil {
+			return err
+		}
+		zoom, err := c.ZoomPosition(ctx)
+		if err != nil {
+			return err
+		}
+		pn, tl, zm := int32(pan), int32(tilt), int32(zoom)
+		p = db.SetShotPositionParams{ButtonID: buttonID, CameraID: cam.ID, Pan: &pn, Tilt: &tl, Zoom: &zm}
+		// Focus is optional: a camera that won't report it leaves it unset.
+		var ve *visca.Error
+		mode, err := c.FocusMode(ctx)
+		if errors.As(err, &ve) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		p.FocusMode = pgtype.Text{String: mode.String(), Valid: true}
+		if mode == visca.FocusManual {
+			pos, err := c.FocusPosition(ctx)
+			if err != nil && !errors.As(err, &ve) {
+				return err
+			}
+			if err == nil {
+				f := int32(pos)
+				p.Focus = &f
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return s.q.SetShotPosition(ctx, p)
+}
+
+func (s *Server) registerBroadcasts(api huma.API) {
+	reg := func(id, method, path, summary, desc string, errs ...int) huma.Operation {
+		return huma.Operation{OperationID: id, Method: method, Path: Prefix + "/broadcasts" + path,
+			Tags: []string{"Broadcasts"}, Summary: summary, Description: desc, Errors: errs}
+	}
+	type broadcastOutput struct{ Body Broadcast }
+	type buttonOutput struct{ Body Button }
+	nf, ue := http.StatusNotFound, http.StatusUnprocessableEntity
+
+	huma.Register(api, reg("list-broadcasts", http.MethodGet, "", "List broadcasts", ""),
+		func(ctx context.Context, _ *struct{}) (*struct{ Body []BroadcastSummary }, error) {
+			rows, err := s.q.ListBroadcasts(ctx)
+			if err != nil {
+				return nil, err
+			}
+			out := make([]BroadcastSummary, 0, len(rows))
+			for _, r := range rows {
+				out = append(out, BroadcastSummary{ID: r.ID, Name: r.Name, Description: r.Description,
+					CameraCount: int(r.CameraCount), CreatedAt: r.CreatedAt.Time, UpdatedAt: r.UpdatedAt.Time})
+			}
+			return &struct{ Body []BroadcastSummary }{out}, nil
+		})
+
+	o := reg("create-broadcast", http.MethodPost, "", "Create a broadcast", "", ue)
+	o.DefaultStatus = http.StatusCreated
+	huma.Register(api, o, func(ctx context.Context, in *struct{ Body BroadcastCreate }) (*broadcastOutput, error) {
+		var id int64
+		err := s.inTx(ctx, func(q *db.Queries) error {
+			b, err := q.CreateBroadcast(ctx, db.CreateBroadcastParams{Name: in.Body.Name, Description: in.Body.Description})
+			if err != nil {
+				return err
+			}
+			id = b.ID
+			return s.setCameras(ctx, q, id, in.Body.Cameras)
+		})
+		if err != nil {
+			return nil, err
+		}
+		b, err := s.loadBroadcast(ctx, id)
+		return &broadcastOutput{b}, err
+	})
+
+	huma.Register(api, reg("get-broadcast", http.MethodGet, "/{id}", "Get a broadcast", "With its cameras, buttons and shots.", nf),
+		func(ctx context.Context, in *BroadcastInput) (*broadcastOutput, error) {
+			b, err := s.loadBroadcast(ctx, in.ID)
+			return &broadcastOutput{b}, err
+		})
+
+	huma.Register(api, reg("update-broadcast", http.MethodPatch, "/{id}", "Update a broadcast",
+		"Changes only the fields given. Setting cameras deletes buttons' shots on cameras left out.", nf, ue),
+		func(ctx context.Context, in *struct {
+			BroadcastInput
+			Body BroadcastPatch
+		}) (*broadcastOutput, error) {
+			err := s.inTx(ctx, func(q *db.Queries) error {
+				b, err := s.getBroadcast(ctx, q, in.ID)
+				if err != nil {
+					return err
+				}
+				p := db.UpdateBroadcastParams{ID: b.ID, Name: b.Name, Description: b.Description}
+				set(&p.Name, in.Body.Name)
+				set(&p.Description, in.Body.Description)
+				if _, err := q.UpdateBroadcast(ctx, p); err != nil {
+					return err
+				}
+				if in.Body.Cameras != nil {
+					return s.setCameras(ctx, q, b.ID, *in.Body.Cameras)
+				}
+				return nil
+			})
+			if err != nil {
+				return nil, err
+			}
+			b, err := s.loadBroadcast(ctx, in.ID)
+			return &broadcastOutput{b}, err
+		})
+
+	huma.Register(api, reg("delete-broadcast", http.MethodDelete, "/{id}", "Delete a broadcast", "", nf),
+		func(ctx context.Context, in *BroadcastInput) (*Empty, error) {
+			n, err := s.q.DeleteBroadcast(ctx, in.ID)
+			if err == nil && n == 0 {
+				err = huma.Error404NotFound(fmt.Sprintf("broadcast %d not found", in.ID))
+			}
+			return nil, err
+		})
+
+	o = reg("create-button", http.MethodPost, "/{id}/buttons", "Add a button", "Added after the existing buttons.", nf, ue)
+	o.DefaultStatus = http.StatusCreated
+	huma.Register(api, o, func(ctx context.Context, in *struct {
+		BroadcastInput
+		Body ButtonBody
+	}) (*buttonOutput, error) {
+		var bid int64
+		err := s.inTx(ctx, func(q *db.Queries) error {
+			if _, err := s.getBroadcast(ctx, q, in.ID); err != nil {
+				return err
+			}
+			bt, err := q.CreateBroadcastButton(ctx, db.CreateBroadcastButtonParams{BroadcastID: in.ID, Name: in.Body.Name})
+			if err != nil {
+				return err
+			}
+			bid = bt.ID
+			return s.setShots(ctx, q, in.ID, bid, in.Body.Shots)
+		})
+		if err != nil {
+			return nil, err
+		}
+		bt, err := s.loadButton(ctx, in.ID, bid)
+		return &buttonOutput{bt}, err
+	})
+
+	huma.Register(api, reg("update-button", http.MethodPatch, "/{id}/buttons/{bid}", "Update a button",
+		"Replaces the button's name and shots.", nf, ue),
+		func(ctx context.Context, in *struct {
+			ButtonInput
+			Body ButtonBody
+		}) (*buttonOutput, error) {
+			err := s.inTx(ctx, func(q *db.Queries) error {
+				if _, err := s.getButton(ctx, q, in.ID, in.BID); err != nil {
+					return err
+				}
+				if _, err := q.UpdateBroadcastButton(ctx, db.UpdateBroadcastButtonParams{ID: in.BID, Name: in.Body.Name}); err != nil {
+					return err
+				}
+				return s.setShots(ctx, q, in.ID, in.BID, in.Body.Shots)
+			})
+			if err != nil {
+				return nil, err
+			}
+			bt, err := s.loadButton(ctx, in.ID, in.BID)
+			return &buttonOutput{bt}, err
+		})
+
+	huma.Register(api, reg("delete-button", http.MethodDelete, "/{id}/buttons/{bid}", "Delete a button", "", nf),
+		func(ctx context.Context, in *ButtonInput) (*Empty, error) {
+			n, err := s.q.DeleteBroadcastButton(ctx, db.DeleteBroadcastButtonParams{ID: in.BID, BroadcastID: in.ID})
+			if err == nil && n == 0 {
+				err = huma.Error404NotFound(fmt.Sprintf("button %d not found in broadcast %d", in.BID, in.ID))
+			}
+			return nil, err
+		})
+
+	huma.Register(api, reg("order-buttons", http.MethodPut, "/{id}/buttons/order", "Reorder buttons",
+		"Sets the button order; buttons not listed keep their place after the listed ones.", nf),
+		func(ctx context.Context, in *struct {
+			BroadcastInput
+			Body struct {
+				IDs []int64 `json:"ids" doc:"Button ids in the new order"`
+			}
+		}) (*broadcastOutput, error) {
+			err := s.inTx(ctx, func(q *db.Queries) error {
+				if _, err := s.getBroadcast(ctx, q, in.ID); err != nil {
+					return err
+				}
+				buttons, err := q.ListBroadcastButtons(ctx, in.ID)
+				if err != nil {
+					return err
+				}
+				order := make([]int64, 0, len(buttons))
+				listed := map[int64]bool{}
+				for _, id := range in.Body.IDs {
+					if !listed[id] {
+						listed[id] = true
+						order = append(order, id)
+					}
+				}
+				for _, b := range buttons {
+					if !listed[b.ID] {
+						order = append(order, b.ID)
+					}
+				}
+				for i, id := range order {
+					if err := q.SetBroadcastButtonPosition(ctx, db.SetBroadcastButtonPositionParams{ID: id, BroadcastID: in.ID, Position: int32(i)}); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
+			if err != nil {
+				return nil, err
+			}
+			b, err := s.loadBroadcast(ctx, in.ID)
+			return &broadcastOutput{b}, err
+		})
+
+	huma.Register(api, reg("recall-button", http.MethodPost, "/{id}/buttons/{bid}/recall", "Recall a button",
+		"Moves every camera in the button's shots at once. Answers 200 with each camera's outcome, even if some fail.", nf),
+		func(ctx context.Context, in *ButtonInput) (*struct{ Body ButtonRun }, error) {
+			bt, err := s.loadButton(ctx, in.ID, in.BID)
+			if err != nil {
+				return nil, err
+			}
+			res := s.eachShot(ctx, bt.Shots, func(cam db.Camera, sh Shot) error { return s.recallShot(ctx, cam, sh) })
+			return &struct{ Body ButtonRun }{ButtonRun{Button: bt, Results: res}}, nil
+		})
+
+	huma.Register(api, reg("store-button", http.MethodPost, "/{id}/buttons/{bid}/store", "Store a button",
+		"Saves each camera's current state: preset shots store the camera preset; position shots save the camera's "+
+			"pan/tilt/zoom/focus into the button. Answers 200 with each camera's outcome, even if some fail.", nf),
+		func(ctx context.Context, in *ButtonInput) (*struct{ Body ButtonRun }, error) {
+			bt, err := s.loadButton(ctx, in.ID, in.BID)
+			if err != nil {
+				return nil, err
+			}
+			res := s.eachShot(ctx, bt.Shots, func(cam db.Camera, sh Shot) error { return s.storeShot(ctx, bt.ID, cam, sh) })
+			if bt, err = s.loadButton(ctx, in.ID, in.BID); err != nil {
+				return nil, err
+			}
+			return &struct{ Body ButtonRun }{ButtonRun{Button: bt, Results: res}}, nil
+		})
+}

@@ -15,6 +15,7 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    allowedHosts: ["rivendell.local"],
     proxy: {
       "/api": process.env.API_PROXY ?? "http://app:8080",
     },

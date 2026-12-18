@@ -2,7 +2,10 @@
 import { RouterView } from 'vue-router'
 import AppShell, { type NavLink } from '@arkangle/govue-web/components/AppShell.vue'
 
-const links: NavLink[] = [{ to: '/cameras', label: 'Cameras' }]
+const links: NavLink[] = [
+  { to: '/cameras', label: 'Cameras' },
+  { to: '/broadcasts', label: 'Broadcasts' },
+]
 </script>
 
 <!-- No sign-in: AppShell shows its nav only when signed in, so pass signed-in

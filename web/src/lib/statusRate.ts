@@ -10,6 +10,8 @@ export const statusRates = [
   { ms: 30000, label: '30s' },
 ] as const
 
-// Each status read is 9 VISCA inquiries, so default to a loose rate. Shared by
-// every camera page and remembered across reloads.
-export const statusRate = useLocalStorage<number>('camops.statusRate', 5000)
+// Default Off: status is read when a page or tile opens, after commands, and
+// on Refresh. Shared by every page and remembered across reloads. The key was
+// renamed from 'camops.statusRate' (default 5s, which browsers had saved) so
+// everyone starts at Off once.
+export const statusRate = useLocalStorage<number>('camops.statusRate2', 0)

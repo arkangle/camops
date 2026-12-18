@@ -89,7 +89,7 @@ const power = computed(() => status.data.value?.power)
             <ZoomFocusPanel :api="api" :cmd="cmd" :status="status.data.value" />
           </TabsContent>
           <TabsContent value="presets" class="flex flex-col gap-4">
-            <PresetsPanel :api="api" :cmd="cmd" />
+            <PresetsPanel :slug="slug" :api="api" :cmd="cmd" />
           </TabsContent>
           <TabsContent value="image">
             <ImagePanel :api="api" :cmd="cmd" :status="status.data.value" />

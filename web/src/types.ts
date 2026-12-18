@@ -59,3 +59,65 @@ export interface Status {
 
 /** Optical tele end of the zoom range (0x4000). */
 export const ZOOM_MAX = 16384
+
+/** A preset camops has recorded as set (stored or successfully recalled here). */
+export interface PresetRecord {
+  number: number
+  stored_at: string | null
+  recalled_at: string | null
+}
+
+// ---- broadcasts ---------------------------------------------------------------
+
+export interface BroadcastSummary {
+  id: number
+  name: string
+  description: string
+  camera_count: number
+  created_at: string
+  updated_at: string
+}
+
+/** What a button does to one camera: recall a preset, or move to a stored position. */
+export interface Shot {
+  camera: string
+  preset?: number
+  pan?: number
+  tilt?: number
+  zoom?: number
+  focus_mode?: FocusMode
+  focus?: number
+}
+
+export interface BroadcastButton {
+  id: number
+  name: string
+  position: number
+  shots: Shot[]
+}
+
+export interface Broadcast {
+  id: number
+  name: string
+  description: string
+  cameras: Camera[]
+  buttons: BroadcastButton[]
+  created_at: string
+  updated_at: string
+}
+
+export interface BroadcastBody {
+  name: string
+  description?: string
+  cameras?: string[]
+}
+
+export interface ButtonBody {
+  name: string
+  shots: Shot[]
+}
+
+export interface ButtonRun {
+  button: BroadcastButton
+  results: { camera: string; error?: string }[]
+}

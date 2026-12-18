@@ -1,12 +1,19 @@
 import { api as govueApi, ApiError, type ApiOptions } from '@arkangle/govue-web'
 import type {
   AEMode,
+  Broadcast,
+  BroadcastBody,
+  BroadcastButton,
+  BroadcastSummary,
+  ButtonBody,
+  ButtonRun,
   Camera,
   CameraCreate,
   CameraPatch,
   Direction,
   FocusMode,
   OnOff,
+  PresetRecord,
   SettingName,
   Status,
   WBMode,
@@ -95,6 +102,7 @@ export function cameraApi(slug: string) {
     focusOnePush: () => post(`${c}/focus/one-push`),
     focusInfinity: () => post(`${c}/focus/infinity`),
 
+    listPresets: () => get<PresetRecord[]>(`${c}/presets`),
     presetStore: (n: number) => put(`${c}/presets/${n}`, undefined),
     presetRecall: (n: number) => post(`${c}/presets/${n}/recall`),
     presetClear: (n: number) => del(`${c}/presets/${n}`),
@@ -124,3 +132,21 @@ export function cameraApi(slug: string) {
 }
 
 export type CameraApi = ReturnType<typeof cameraApi>
+
+// ---- broadcasts ---------------------------------------------------------------
+
+export const listBroadcasts = () => get<BroadcastSummary[]>('/broadcasts')
+export const getBroadcast = (id: number) => get<Broadcast>(`/broadcasts/${id}`)
+export const createBroadcast = (body: BroadcastBody) => post<Broadcast>('/broadcasts', body)
+export const updateBroadcast = (id: number, body: Partial<BroadcastBody>) =>
+  request<Broadcast>(`/broadcasts/${id}`, { method: 'PATCH', body })
+export const deleteBroadcast = (id: number) => del(`/broadcasts/${id}`)
+
+export const createButton = (id: number, body: ButtonBody) => post<BroadcastButton>(`/broadcasts/${id}/buttons`, body)
+export const updateButton = (id: number, bid: number, body: ButtonBody) =>
+  request<BroadcastButton>(`/broadcasts/${id}/buttons/${bid}`, { method: 'PATCH', body })
+export const deleteButton = (id: number, bid: number) => del(`/broadcasts/${id}/buttons/${bid}`)
+export const orderButtons = (id: number, ids: number[]) =>
+  request<Broadcast>(`/broadcasts/${id}/buttons/order`, { method: 'PUT', body: { ids } })
+export const recallButton = (id: number, bid: number) => post<ButtonRun>(`/broadcasts/${id}/buttons/${bid}/recall`)
+export const storeButton = (id: number, bid: number) => post<ButtonRun>(`/broadcasts/${id}/buttons/${bid}/store`)

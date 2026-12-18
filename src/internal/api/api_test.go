@@ -123,7 +123,7 @@ func newAPI(t *testing.T) *client {
 		t.Fatal(err)
 	}
 	t.Cleanup(dbpool.Close)
-	if _, err := dbpool.Exec(ctx, "TRUNCATE cameras RESTART IDENTITY"); err != nil {
+	if _, err := dbpool.Exec(ctx, "TRUNCATE cameras, broadcasts RESTART IDENTITY CASCADE"); err != nil {
 		t.Fatal(err)
 	}
 	pool := camera.NewPool(nil)

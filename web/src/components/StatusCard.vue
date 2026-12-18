@@ -44,9 +44,12 @@ const rows = computed(() => {
       <Badge v-if="status?.power === 'on'" variant="success">on</Badge>
       <Badge v-else-if="status?.power === 'off'" variant="warning">standby</Badge>
       <div class="ml-auto flex items-center gap-1">
-        <NativeSelect v-model="rate" class="h-8 w-20 text-xs" aria-label="Auto-refresh rate" title="Auto-refresh rate">
-          <option v-for="r in statusRates" :key="r.ms" :value="String(r.ms)">{{ r.label }}</option>
-        </NativeSelect>
+        <!-- NativeSelect fills its parent's width, so the wrapper sets it. -->
+        <div class="w-20 shrink-0">
+          <NativeSelect v-model="rate" class="h-8 text-xs" aria-label="Auto-refresh rate" title="Auto-refresh rate">
+            <option v-for="r in statusRates" :key="r.ms" :value="String(r.ms)">{{ r.label }}</option>
+          </NativeSelect>
+        </div>
         <Button
           variant="ghost"
           size="icon-sm"

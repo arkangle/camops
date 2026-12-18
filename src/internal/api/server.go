@@ -53,6 +53,7 @@ Errors are RFC 9457 problem documents.
 
 // Server holds the dependencies shared by all handlers.
 type Server struct {
+	db   *pgxpool.Pool // for transactions
 	q    *db.Queries
 	pool *camera.Pool
 }
@@ -77,10 +78,11 @@ func New(dbpool *pgxpool.Pool, pool *camera.Pool) http.Handler {
 		{Name: "Settings", Description: "Adjustable 0-255 values: iris, shutter, gain, bright, expcomp, rgain, bgain. Which ones take effect depends on the exposure / white balance mode."},
 		{Name: "System", Description: "Interface and protocol housekeeping."},
 		{Name: "Raw", Description: "Send arbitrary VISCA messages."},
+		{Name: "Broadcasts", Description: "Saved multi-camera setups: their cameras and named buttons (shots) that recall or store positions on one or several cameras."},
 	}
 	api := humago.New(mux, cfg)
 
-	s := &Server{q: db.New(dbpool), pool: pool}
+	s := &Server{db: dbpool, q: db.New(dbpool), pool: pool}
 	s.registerCameras(api)
 	s.registerPower(api)
 	s.registerZoom(api)
@@ -93,6 +95,7 @@ func New(dbpool *pgxpool.Pool, pool *camera.Pool) http.Handler {
 	s.registerSettings(api)
 	s.registerSystem(api)
 	s.registerRaw(api)
+	s.registerBroadcasts(api)
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if err := dbpool.Ping(r.Context()); err != nil {

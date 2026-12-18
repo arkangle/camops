@@ -45,7 +45,7 @@ function describe(p: number): string {
   if (!r) return `Preset ${p}: not known to be set`
   return [
     `Preset ${p}`,
-    r.stored_at ? `stored ${time(r.stored_at)}` : 'stored outside camops',
+    `stored ${time(r.stored_at)}`,
     r.recalled_at ? `recalled ${time(r.recalled_at)}` : '',
   ]
     .filter(Boolean)
@@ -53,6 +53,7 @@ function describe(p: number): string {
 }
 
 async function recall(p: number) {
+  n.value = p // the Any preset box follows the last preset used
   last.value = p
   lastAction.value = 'recall'
   await props.cmd.run(() => props.api.presetRecall(p), { refresh: ['pantilt', 'zoom', 'focus'] })
@@ -69,6 +70,7 @@ async function storePreset(p: number) {
       confirmLabel: 'Store',
     }))
   if (!ok) return
+  n.value = p
   last.value = p
   lastAction.value = 'store'
   await props.cmd.run(() => props.api.presetStore(p), { refresh: false })

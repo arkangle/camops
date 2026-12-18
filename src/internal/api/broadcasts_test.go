@@ -17,15 +17,19 @@ func TestPresetRecords(t *testing.T) {
 		t.Fatalf("presets at start: %+v", list)
 	}
 	c.call("PUT", "/cameras/emu/presets/3", nil, 204, nil)
-	c.call("POST", "/cameras/emu/presets/7/recall", nil, 204, nil) // stored outside camops
+	c.call("POST", "/cameras/emu/presets/7/recall", nil, 204, nil) // not stored through camops: not recorded
 	c.call("GET", "/cameras/emu/presets", nil, 200, &list)
-	if len(list) != 2 || list[0].Number != 3 || list[0].StoredAt == nil || list[1].Number != 7 ||
-		list[1].StoredAt != nil || list[1].RecalledAt == nil {
+	if len(list) != 1 || list[0].Number != 3 || list[0].StoredAt.IsZero() || list[0].RecalledAt != nil {
 		t.Fatalf("presets after store/recall: %+v", list)
+	}
+	c.call("POST", "/cameras/emu/presets/3/recall", nil, 204, nil)
+	c.call("GET", "/cameras/emu/presets", nil, 200, &list)
+	if len(list) != 1 || list[0].RecalledAt == nil {
+		t.Fatalf("presets after recalling a stored one: %+v", list)
 	}
 	c.call("DELETE", "/cameras/emu/presets/3", nil, 204, nil)
 	c.call("GET", "/cameras/emu/presets", nil, 200, &list)
-	if len(list) != 1 || list[0].Number != 7 {
+	if len(list) != 0 {
 		t.Fatalf("presets after clear: %+v", list)
 	}
 }

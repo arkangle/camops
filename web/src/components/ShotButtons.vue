@@ -7,12 +7,13 @@ import { Card } from '@arkangle/govue-web/ui/card'
 import { Button } from '@arkangle/govue-web/ui/button'
 import { Checkbox } from '@arkangle/govue-web/ui/checkbox'
 import ShotButtonItem from './ShotButtonItem.vue'
+import PresetColumnButtons from './PresetColumnButtons.vue'
 import ShotEditor from './ShotEditor.vue'
 import { cameraApi, deleteButton, orderButtons, recallButton, storeButton } from '@/lib/api'
 import { presetsKey, useLiveRefresh } from '@/lib/useCommand'
 import { ptzfParts } from '@/lib/statusParts'
 import { useLongPress } from '@/lib/useLongPress'
-import { confirmChanges } from '@/lib/confirmSetting'
+import { confirmChanges, fullPresets, includePresets } from '@/lib/confirmSetting'
 import type { LastAction } from '@/lib/buttonStyles'
 import type { Broadcast, BroadcastButton, ButtonRun } from '@/types'
 
@@ -35,6 +36,10 @@ const scenes = computed(() => props.broadcast.buttons.filter((b) => b.shots.leng
 
 const SCENE = '\u0000scene' // group key for scenes; can't clash with a camera slug
 const groupOf = (bt: BroadcastButton) => (bt.shots.length > 1 ? SCENE : bt.shots[0]!.camera)
+// Keys shared by selection, long-press and busy state: named buttons and a
+// column's preset buttons.
+const keyOf = (bt: BroadcastButton) => `b${bt.id}`
+const presetKey = (slug: string, n: number) => `p${slug}:${n}`
 
 const editing = ref(false)
 const editorOpen = ref(false)
@@ -42,26 +47,31 @@ const editingButton = ref<BroadcastButton | null>(null)
 const editorCamera = ref<string | undefined>()
 
 // The current shot of each group (camera column, or scenes), and how it got there.
-const selected = reactive<Record<string, { id: number; action: LastAction }>>({})
+const selected = reactive<Record<string, { key: string; action: LastAction }>>({})
 const selectionOf = (bt: BroadcastButton) => {
   const s = selected[groupOf(bt)]
-  return s?.id === bt.id ? s.action : null
+  return s?.key === keyOf(bt) ? s.action : null
 }
-function select(bt: BroadcastButton, action: LastAction) {
-  const cams = new Set(bt.shots.map((s) => s.camera))
-  if (groupOf(bt) === SCENE) {
+const presetSelection = (slug: string, n: number) => {
+  const s = selected[slug]
+  return s?.key === presetKey(slug, n) ? s.action : null
+}
+function selectKey(group: string, key: string, cams: Set<string>, action: LastAction) {
+  if (group === SCENE) {
     // A scene moves its cameras: their columns' shots are no longer current.
     for (const c of cams) delete selected[c]
   } else {
     // Moving one camera breaks the current scene if it uses that camera.
     const sc = selected[SCENE]
-    const scene = sc && props.broadcast.buttons.find((b) => b.id === sc.id)
+    const scene = sc && props.broadcast.buttons.find((b) => keyOf(b) === sc.key)
     if (scene?.shots.some((s) => cams.has(s.camera))) delete selected[SCENE]
   }
-  selected[groupOf(bt)] = { id: bt.id, action }
+  selected[group] = { key, action }
 }
+const select = (bt: BroadcastButton, action: LastAction) =>
+  selectKey(groupOf(bt), keyOf(bt), new Set(bt.shots.map((s) => s.camera)), action)
 
-const busy = ref<number | null>(null)
+const busy = ref<string | null>(null)
 // Per-camera failures of the last recall/store, or a request error.
 const failures = ref<{ camera: string; error?: string }[]>([])
 const error = ref<unknown>(null)
@@ -77,7 +87,7 @@ function afterRun(bt: BroadcastButton, run: ButtonRun | undefined) {
 
 async function recall(bt: BroadcastButton) {
   select(bt, 'recall')
-  busy.value = bt.id
+  busy.value = keyOf(bt)
   error.value = null
   try {
     afterRun(bt, await recallButton(props.broadcast.id, bt.id))
@@ -100,7 +110,7 @@ async function store(bt: BroadcastButton) {
     }))
   if (!ok) return
   select(bt, 'store')
-  busy.value = bt.id
+  busy.value = keyOf(bt)
   error.value = null
   try {
     const run = await storeButton(props.broadcast.id, bt.id)
@@ -115,8 +125,46 @@ async function store(bt: BroadcastButton) {
   }
 }
 
-const press = useLongPress<number>()
-const handlers = (bt: BroadcastButton) => press.bind(bt.id, { short: () => recall(bt), long: () => store(bt) })
+const press = useLongPress<string>()
+const handlers = (bt: BroadcastButton) => press.bind(keyOf(bt), { short: () => recall(bt), long: () => store(bt) })
+
+// ---- a column's "Preset #N" buttons (the Presets? checkbox) ----
+
+async function presetOp(slug: string, n: number, action: 'recall' | 'store') {
+  selectKey(slug, presetKey(slug, n), new Set([slug]), action)
+  busy.value = presetKey(slug, n)
+  error.value = null
+  failures.value = []
+  const api = cameraApi(slug)
+  try {
+    if (action === 'recall') await api.presetRecall(n)
+    else await api.presetStore(n)
+  } catch (err) {
+    error.value = err
+  } finally {
+    busy.value = null
+    if (action === 'recall') live.request(slug, api, ptzfParts)
+    queryClient.invalidateQueries({ queryKey: presetsKey(slug) })
+  }
+}
+
+async function storePreset(slug: string, n: number) {
+  const ok =
+    !confirmChanges.value ||
+    (await confirm({
+      title: `Store preset ${n} on ${camName(slug)}?`,
+      description: "Saves the camera's current position, zoom and focus, replacing what preset " + n + ' held.',
+      confirmLabel: 'Store',
+    }))
+  if (ok) await presetOp(slug, n, 'store')
+}
+
+const presetHandlers = (slug: string) => (n: number) =>
+  press.bind(presetKey(slug, n), { short: () => presetOp(slug, n, 'recall'), long: () => storePreset(slug, n) })
+
+// Presets a column already has as named single-camera buttons: not listed twice.
+const namedPresets = (buttons: BroadcastButton[]) =>
+  buttons.map((b) => b.shots[0]?.preset).filter((p): p is number => p != null)
 
 function openEditor(bt: BroadcastButton | null, camera?: string) {
   editingButton.value = bt
@@ -135,7 +183,7 @@ async function remove(bt: BroadcastButton) {
   if (!ok) return
   try {
     await deleteButton(props.broadcast.id, bt.id)
-    for (const [k, v] of Object.entries(selected)) if (v.id === bt.id) delete selected[k]
+    for (const [k, v] of Object.entries(selected)) if (v.key === keyOf(bt)) delete selected[k]
     queryClient.invalidateQueries({ queryKey: broadcastKey.value })
   } catch (err) {
     error.value = err
@@ -168,6 +216,14 @@ async function move(group: BroadcastButton[], i: number, by: number) {
         <Checkbox v-model="confirmChanges" />
         Confirm?
       </label>
+      <label class="flex items-center gap-1.5 text-sm">
+        <Checkbox v-model="includePresets" />
+        Presets?
+      </label>
+      <label v-if="includePresets" class="flex items-center gap-1.5 text-sm">
+        <Checkbox v-model="fullPresets" />
+        Full?
+      </label>
       <Button size="sm" :variant="editing ? 'default' : 'outline'" @click="editing = !editing">
         {{ editing ? 'Done' : 'Edit buttons' }}
       </Button>
@@ -189,8 +245,8 @@ async function move(group: BroadcastButton[], i: number, by: number) {
           :button="bt"
           :editing="editing"
           :selected="selectionOf(bt)"
-          :busy="busy === bt.id"
-          :holding="press.holding.value === bt.id"
+          :busy="busy === keyOf(bt)"
+          :holding="press.holding.value === keyOf(bt)"
           :handlers="handlers(bt)"
           :chips="false"
           :cam-name="camName"
@@ -201,7 +257,17 @@ async function move(group: BroadcastButton[], i: number, by: number) {
           @remove="remove(bt)"
           @move="(by) => move(col.buttons, i, by)"
         />
-        <p v-if="!col.buttons.length && !editing" class="muted text-xs">No buttons</p>
+        <PresetColumnButtons
+          v-if="includePresets && !editing"
+          :slug="col.camera.slug"
+          :full="fullPresets"
+          :exclude="namedPresets(col.buttons)"
+          :selected-for="(n) => presetSelection(col.camera.slug, n)"
+          :holding-for="(n) => press.holding.value === presetKey(col.camera.slug, n)"
+          :busy-for="(n) => busy === presetKey(col.camera.slug, n)"
+          :handlers-for="presetHandlers(col.camera.slug)"
+        />
+        <p v-if="!col.buttons.length && !editing && !includePresets" class="muted text-xs">No buttons</p>
         <Button v-if="editing" variant="outline" size="sm" class="border-dashed" @click="openEditor(null, col.camera.slug)">
           <Plus /> Add
         </Button>
@@ -218,8 +284,8 @@ async function move(group: BroadcastButton[], i: number, by: number) {
           :button="bt"
           :editing="editing"
           :selected="selectionOf(bt)"
-          :busy="busy === bt.id"
-          :holding="press.holding.value === bt.id"
+          :busy="busy === keyOf(bt)"
+          :holding="press.holding.value === keyOf(bt)"
           :handlers="handlers(bt)"
           chips
           :cam-name="camName"

@@ -5,3 +5,9 @@ import { useLocalStorage } from '@vueuse/core'
  * Shared by every screen and remembered across reloads.
  */
 export const confirmChanges = useLocalStorage('camops.confirmPresetStore', true)
+
+/** Whether broadcast camera columns also list each camera's set presets. Remembered across reloads. */
+export const includePresets = useLocalStorage('camops.includePresets', false)
+
+/** With includePresets: show all 16 preset slots per camera, not just stored ones. Remembered across reloads. */
+export const fullPresets = useLocalStorage('camops.fullPresets', false)

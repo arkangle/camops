@@ -19,7 +19,7 @@ type presetInput struct {
 // PresetRecord is a preset camops knows to be set on the camera.
 type PresetRecord struct {
 	Number     int        `json:"number" example:"1"`
-	StoredAt   *time.Time `json:"stored_at" doc:"Last stored through camops; null if only recalled (stored some other way)"`
+	StoredAt   time.Time  `json:"stored_at" doc:"Last stored through camops"`
 	RecalledAt *time.Time `json:"recalled_at" doc:"Last recalled through camops"`
 }
 
@@ -57,10 +57,7 @@ func (s *Server) presetOp(ctx context.Context, cam db.Camera, cmd visca.Command,
 }
 
 func toPresetRecord(p db.CameraPreset) PresetRecord {
-	r := PresetRecord{Number: int(p.Number)}
-	if p.StoredAt.Valid {
-		r.StoredAt = &p.StoredAt.Time
-	}
+	r := PresetRecord{Number: int(p.Number), StoredAt: p.StoredAt.Time}
 	if p.RecalledAt.Valid {
 		r.RecalledAt = &p.RecalledAt.Time
 	}

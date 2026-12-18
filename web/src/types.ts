@@ -63,7 +63,7 @@ export const ZOOM_MAX = 16384
 /** A preset camops has recorded as set (stored or successfully recalled here). */
 export interface PresetRecord {
   number: number
-  stored_at: string | null
+  stored_at: string
   recalled_at: string | null
 }
 

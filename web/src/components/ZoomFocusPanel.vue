@@ -6,12 +6,13 @@ import { Button } from '@arkangle/govue-web/ui/button'
 import { Input } from '@arkangle/govue-web/ui/input'
 import HoldButton from './HoldButton.vue'
 import { useHold } from '@/lib/useHold'
-import { zoomSpeed } from '@/lib/ptzSpeed'
+import { focusSpeed, zoomSpeed } from '@/lib/ptzSpeed'
 import type { CameraApi } from '@/lib/api'
 import type { Command } from '@/lib/useCommand'
 import { ZOOM_MAX, type Status } from '@/types'
 
-const props = defineProps<{ api: CameraApi; cmd: Command; status?: Status }>()
+// only: show just the Zoom or just the Focus card (both by default).
+const props = defineProps<{ api: CameraApi; cmd: Command; status?: Status; only?: 'zoom' | 'focus' }>()
 
 // ---- zoom
 const zoomHold = useHold(() => props.cmd.run(() => props.api.zoomStop(), { refresh: ['zoom'] }))
@@ -35,7 +36,6 @@ function setZoom() {
 
 // ---- focus
 const manual = computed(() => props.status?.focus_mode === 'manual')
-const focusSpeed = ref(3)
 const focusHold = useHold(() => props.cmd.run(() => props.api.focusStop(), { refresh: ['focus'] }))
 const focus = (d: 'near' | 'far') => () =>
   props.cmd.run(() => props.api.focusDrive(d, focusSpeed.value), { refresh: false })
@@ -55,7 +55,7 @@ function setFocus() {
 </script>
 
 <template>
-  <Card>
+  <Card v-if="only !== 'focus'">
     <div class="flex items-baseline gap-2">
       <h3 class="text-sm font-semibold">Zoom</h3>
       <span class="muted text-xs">Hold - / = to zoom out / in.</span>
@@ -67,10 +67,6 @@ function setFocus() {
       <HoldButton label="Zoom In (Tele)" class="size-12" v-bind="zoomHold.handlers(zoom('tele'))">
         <ZoomIn class="size-5" />
       </HoldButton>
-      <label class="flex flex-1 flex-col gap-1 text-sm">
-        <span class="font-medium">Speed <span class="num muted">{{ zoomSpeed }}</span></span>
-        <input v-model.number="zoomSpeed" type="range" min="0" max="7" class="accent-primary" />
-      </label>
     </div>
     <label class="flex flex-col gap-1 text-sm">
       <span class="font-medium">
@@ -89,7 +85,7 @@ function setFocus() {
     </label>
   </Card>
 
-  <Card>
+  <Card v-if="only !== 'zoom'">
     <div class="flex items-center gap-3">
       <h3 class="text-sm font-semibold">Focus</h3>
       <div class="ml-auto flex gap-1">
@@ -112,10 +108,6 @@ function setFocus() {
     <div class="flex flex-wrap items-center gap-3">
       <HoldButton label="Near" :disabled="!manual" class="h-10 px-4 text-sm" v-bind="focusHold.handlers(focus('near'))" />
       <HoldButton label="Far" :disabled="!manual" class="h-10 px-4 text-sm" v-bind="focusHold.handlers(focus('far'))" />
-      <label class="flex flex-1 flex-col gap-1 text-sm">
-        <span class="font-medium">Speed <span class="num muted">{{ focusSpeed }}</span></span>
-        <input v-model.number="focusSpeed" type="range" min="0" max="7" class="accent-primary" />
-      </label>
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <form class="flex items-center gap-2" @submit.prevent="setFocus">

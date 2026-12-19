@@ -12,6 +12,7 @@ import TallyBadge from '@/components/TallyBadge.vue'
 import StatusCard from '@/components/StatusCard.vue'
 import PanTiltPanel from '@/components/PanTiltPanel.vue'
 import ZoomFocusPanel from '@/components/ZoomFocusPanel.vue'
+import SpeedPanel from '@/components/SpeedPanel.vue'
 import PresetsPanel from '@/components/PresetsPanel.vue'
 import ImagePanel from '@/components/ImagePanel.vue'
 import AdvancedPanel from '@/components/AdvancedPanel.vue'
@@ -96,6 +97,7 @@ const power = computed(() => status.data.value?.power)
           <TabsContent value="ptz" class="flex flex-col gap-4">
             <PanTiltPanel :api="api" :cmd="cmd" :status="status.data.value" />
             <ZoomFocusPanel :api="api" :cmd="cmd" :status="status.data.value" />
+            <SpeedPanel />
           </TabsContent>
           <TabsContent value="presets" class="flex flex-col gap-4">
             <PresetsPanel :slug="slug" :api="api" :cmd="cmd" />

@@ -91,14 +91,6 @@ async function reset() {
         </template>
       </div>
       <div class="flex min-w-48 flex-1 flex-col gap-3 text-sm">
-        <label class="flex flex-col gap-1">
-          <span class="font-medium">Pan Speed <span class="num muted">{{ panSpeed }}</span></span>
-          <input v-model.number="panSpeed" type="range" min="1" max="24" class="accent-primary" />
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="font-medium">Tilt Speed <span class="num muted">{{ tiltSpeed }}</span></span>
-          <input v-model.number="tiltSpeed" type="range" min="1" max="20" class="accent-primary" />
-        </label>
         <p class="muted text-xs">Hold an arrow to move; release to stop. Keys: arrows pan/tilt, - / = zoom.</p>
       </div>
     </div>

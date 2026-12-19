@@ -6,6 +6,7 @@ import { Button } from '@arkangle/govue-web/ui/button'
 import { Input } from '@arkangle/govue-web/ui/input'
 import HoldButton from './HoldButton.vue'
 import { useHold } from '@/lib/useHold'
+import { zoomSpeed } from '@/lib/ptzSpeed'
 import type { CameraApi } from '@/lib/api'
 import type { Command } from '@/lib/useCommand'
 import { ZOOM_MAX, type Status } from '@/types'
@@ -13,7 +14,6 @@ import { ZOOM_MAX, type Status } from '@/types'
 const props = defineProps<{ api: CameraApi; cmd: Command; status?: Status }>()
 
 // ---- zoom
-const zoomSpeed = ref(3)
 const zoomHold = useHold(() => props.cmd.run(() => props.api.zoomStop(), { refresh: ['zoom'] }))
 const zoom = (d: 'tele' | 'wide') => () =>
   props.cmd.run(() => props.api.zoomDrive(d, zoomSpeed.value), { refresh: false })
@@ -56,7 +56,10 @@ function setFocus() {
 
 <template>
   <Card>
-    <h3 class="text-sm font-semibold">Zoom</h3>
+    <div class="flex items-baseline gap-2">
+      <h3 class="text-sm font-semibold">Zoom</h3>
+      <span class="muted text-xs">Hold - / = to zoom out / in.</span>
+    </div>
     <div class="flex flex-wrap items-center gap-3">
       <HoldButton label="Zoom Out (Wide)" class="size-12" v-bind="zoomHold.handlers(zoom('wide'))">
         <ZoomOut class="size-5" />

@@ -17,6 +17,7 @@ import ImagePanel from '@/components/ImagePanel.vue'
 import AdvancedPanel from '@/components/AdvancedPanel.vue'
 import { cameraApi, getCamera } from '@/lib/api'
 import { statusKey, useCommand } from '@/lib/useCommand'
+import { usePtzKeys } from '@/lib/usePtzKeys'
 import { statusRate } from '@/lib/statusRate'
 
 const props = defineProps<{ slug: string }>()
@@ -24,6 +25,8 @@ const slug = toRef(props, 'slug')
 
 const api = computed(() => cameraApi(slug.value))
 const cmd = useCommand(slug, api)
+// Arrows pan/tilt and -/= zoom on every tab.
+usePtzKeys(slug, api, cmd)
 
 const camera = useQuery({ queryKey: computed(() => ['camera', slug.value]), queryFn: () => getCamera(slug.value) })
 

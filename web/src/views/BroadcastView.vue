@@ -18,6 +18,7 @@ import ShotButtons from '@/components/ShotButtons.vue'
 import { cameraApi, getBroadcast } from '@/lib/api'
 import { presetsKey, useCommand } from '@/lib/useCommand'
 import { usePtzf } from '@/lib/usePtzf'
+import { usePtzKeys } from '@/lib/usePtzKeys'
 import { statusRate } from '@/lib/statusRate'
 import { provideSwitcher } from '@/lib/useAtem'
 
@@ -51,6 +52,8 @@ watch(active, (slug) => {
 const activeCamera = computed(() => cameras.value.find((c) => c.slug === active.value))
 const api = computed(() => cameraApi(active.value))
 const cmd = useCommand(active, api)
+// Arrows pan/tilt and -/= zoom the active camera, shown controls or not.
+usePtzKeys(active, api, cmd)
 // Camera tiles and the shared controls start hidden; while hidden they're not
 // mounted, so nothing polls the cameras.
 const showCameras = ref(false)
@@ -59,7 +62,6 @@ const status = usePtzf(computed(() => (showCameras.value ? active.value : '')))
 // Keys 1–9 pick a camera, unless typing.
 const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
 onKeyStroke(digits, (e) => {
-  if (!showCameras.value) return
   if ((e.target as HTMLElement | null)?.closest('input, textarea, select, [role="dialog"]')) return
   const cam = cameras.value[Number(e.key) - 1]
   if (cam) active.value = cam.slug
@@ -105,6 +107,10 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
             :switcher-name="data.atem_switcher.name"
           />
           <ShotButtons :broadcast="data" />
+          <p v-if="!showCameras && activeCamera" class="muted -mt-4 text-xs">
+            Arrows and - / = move <span class="font-medium text-foreground">{{ activeCamera.name }}</span>;
+            1–{{ Math.min(data.cameras.length, 9) }} picks the camera.
+          </p>
 
           <div class="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" :aria-expanded="showCameras" @click="showCameras = !showCameras">

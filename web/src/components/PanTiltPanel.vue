@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { onKeyStroke } from '@vueuse/core'
 import {
   ArrowDown,
   ArrowDownLeft,
@@ -19,14 +18,12 @@ import { Input } from '@arkangle/govue-web/ui/input'
 import FormField from '@arkangle/govue-web/components/FormField.vue'
 import HoldButton from './HoldButton.vue'
 import { useHold } from '@/lib/useHold'
+import { panSpeed, tiltSpeed } from '@/lib/ptzSpeed'
 import type { CameraApi } from '@/lib/api'
 import type { Command } from '@/lib/useCommand'
 import type { Direction, Status } from '@/types'
 
 const props = defineProps<{ api: CameraApi; cmd: Command; status?: Status }>()
-
-const panSpeed = ref(12)
-const tiltSpeed = ref(10)
 
 const hold = useHold(() => props.cmd.run(() => props.api.panTiltStop(), { refresh: ['pantilt'] }))
 const move = (d: Direction) => () =>
@@ -44,15 +41,7 @@ const pad: ({ dir: Direction; icon: unknown } | 'home')[] = [
   { dir: 'down-right', icon: ArrowDownRight },
 ]
 
-// Arrow keys drive the head while held, unless typing in a field.
-const keys: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
-const typing = (e: KeyboardEvent) => (e.target as HTMLElement | null)?.closest('input, textarea, select, [role="tab"]') !== null
-onKeyStroke(Object.keys(keys), (e) => {
-  if (typing(e)) return
-  e.preventDefault()
-  if (!e.repeat) hold.press(move(keys[e.key]!))
-}, { eventName: 'keydown' })
-onKeyStroke(Object.keys(keys), (e) => !typing(e) && hold.release(), { eventName: 'keyup' })
+// The arrow keys are handled for the whole page by usePtzKeys.
 
 const target = ref({ pan: '0', tilt: '0' })
 function goto(relative: boolean) {
@@ -110,7 +99,7 @@ async function reset() {
           <span class="font-medium">Tilt Speed <span class="num muted">{{ tiltSpeed }}</span></span>
           <input v-model.number="tiltSpeed" type="range" min="1" max="20" class="accent-primary" />
         </label>
-        <p class="muted text-xs">Hold an arrow (or the arrow keys) to move; release to stop.</p>
+        <p class="muted text-xs">Hold an arrow to move; release to stop. Keys: arrows pan/tilt, - / = zoom.</p>
       </div>
     </div>
 

@@ -276,6 +276,16 @@ func TestControl(t *testing.T) {
 	}
 	c.call("POST", "/cameras/emu/raw", map[string]any{"hex": "zz zz zz"}, 422, nil)
 	c.call("GET", "/cameras/emu/settings/volume", nil, 422, nil)
+
+	// Setting an absolute value reads the setting name from the path (it was
+	// once lost, giving `invalid value ""`).
+	c.call("PUT", "/cameras/emu/settings/gain", map[string]any{"value": 5}, 204, nil)
+	var sv api.SettingValue
+	c.call("GET", "/cameras/emu/settings/gain", nil, 200, &sv)
+	if sv.Value != 5 {
+		t.Errorf("gain after set = %d, want 5", sv.Value)
+	}
+	c.call("PUT", "/cameras/emu/settings/volume", map[string]any{"value": 5}, 422, nil)
 }
 
 func TestCameraUnreachable(t *testing.T) {

@@ -10,6 +10,7 @@ version: '3'
 #   task seed -- local              # register cam-1..cam-3 and the atem in the database
 #   task cli -- zoom tele --for 1s  # run camctl against cam-1
 #   task atem -- cut                # run atemctl against the virtual switcher
+#   task tui                        # the terminal edition (camtui), against the API
 #   task psql                       # database shell
 #   task down
 
@@ -219,6 +220,15 @@ tasks:
     desc: Exercise a range of camctl commands against cam-1
     cmds:
       - '{{.RUN}} smoke'
+
+  # ---- camtui: the terminal edition (on the host, needs a real terminal) -------
+
+  tui:
+    desc: 'Run camtui, the terminal edition of the web UI, against the API, e.g. task tui -- --api http://host:8090'
+    interactive: true
+    dir: src
+    cmds:
+      - go run ./cmd/camtui --api {{.API_URL}} {{.CLI_ARGS}}
 
   # ---- REST API (from the host) ----------------------------------------------
 

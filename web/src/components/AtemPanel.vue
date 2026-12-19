@@ -2,15 +2,16 @@
 // The ATEM switcher: a Program row (click: straight to live), a Preview row
 // (click: select preview), Cut and Auto. Only inputs with a camera assigned
 // are shown, labelled with the camera's name, plus Black.
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { RefreshCw, Settings } from '@lucide/vue'
 import { Card } from '@arkangle/govue-web/ui/card'
 import { Button } from '@arkangle/govue-web/ui/button'
+import { Input } from '@arkangle/govue-web/ui/input'
 import MutationError from '@arkangle/govue-web/components/MutationError.vue'
 import RateSelect from '@/components/RateSelect.vue'
 import { atemRate } from '@/lib/statusRate'
-import { atemAuto, atemCut, atemPreview, atemProgram } from '@/lib/api'
+import { atemAuto, atemMixRate, atemCut, atemPreview, atemProgram } from '@/lib/api'
 import { useAtem, useAtemCommand } from '@/lib/useAtem'
 import type { AtemInput, Camera } from '@/types'
 
@@ -31,6 +32,27 @@ function label(i: AtemInput) {
   const cam = i.camera && props.cameras.find((c) => c.slug === i.camera)
   return cam ? cam.name : i.name || String(i.number)
 }
+
+// Auto transition length, in frames (what the switcher counts in), with the
+// approximate seconds shown when the video mode's frame rate is known.
+const rateInput = ref('')
+watch(
+  () => d.value?.mix_rate,
+  (rate) => {
+    if (rate) rateInput.value = String(rate)
+  },
+  { immediate: true },
+)
+const rateFrames = computed(() => {
+  const v = Number(rateInput.value)
+  return String(rateInput.value).trim() && Number.isInteger(v) ? v : 0
+})
+const rateValid = computed(() => rateFrames.value >= 1 && rateFrames.value <= 250)
+const rateSeconds = computed(() => {
+  const fps = d.value?.frame_rate ?? 0
+  return fps ? `${+(rateFrames.value / fps).toFixed(2)}s` : ''
+})
+const saveRate = () => rateValid.value && cmd.run(() => atemMixRate(rateFrames.value))
 
 const solidProgram =
   'border-destructive bg-destructive text-white hover:bg-destructive hover:text-white dark:border-destructive dark:bg-destructive dark:hover:bg-destructive'
@@ -114,6 +136,31 @@ const solidPreview =
         <span v-if="d.in_transition" class="h-1.5 w-32 overflow-hidden rounded-full bg-muted">
           <span class="block h-full bg-primary" :style="{ width: `${d.position / 100}%` }" />
         </span>
+        <form class="ml-auto flex items-center gap-1.5" @submit.prevent="saveRate">
+          <label for="atem-mix-rate" class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            Frames
+          </label>
+          <Input
+            id="atem-mix-rate"
+            v-model="rateInput"
+            type="number"
+            min="1"
+            max="250"
+            step="1"
+            class="w-20"
+            :class="!rateValid && 'border-destructive'"
+            title="Auto transition length, in frames"
+          />
+          <span v-if="!rateValid" class="error text-xs">1–250</span>
+          <span v-else-if="rateSeconds" class="muted text-xs">≈ {{ rateSeconds }}</span>
+          <Button
+            type="submit"
+            variant="outline"
+            :disabled="!rateValid || cmd.busy.value || rateFrames === d.mix_rate"
+          >
+            Save
+          </Button>
+        </form>
       </div>
     </template>
 

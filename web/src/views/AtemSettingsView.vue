@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Where the ATEM switcher is, whether camops is connected, and which camera
 // feeds each of its inputs (set on each camera's edit page).
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import PageHeader from '@arkangle/govue-web/components/PageHeader.vue'
@@ -13,9 +13,8 @@ import { Button } from '@arkangle/govue-web/ui/button'
 import { RefreshCw } from '@lucide/vue'
 import RateSelect from '@/components/RateSelect.vue'
 import { atemRate } from '@/lib/statusRate'
-import MutationError from '@arkangle/govue-web/components/MutationError.vue'
-import { atemMixRate, getAtemSettings, listCameras, setAtemSettings } from '@/lib/api'
-import { atemKey, useAtem, useAtemCommand } from '@/lib/useAtem'
+import { getAtemSettings, listCameras, setAtemSettings } from '@/lib/api'
+import { atemKey, useAtem } from '@/lib/useAtem'
 
 const queryClient = useQueryClient()
 const settings = useQuery({ queryKey: ['atem-settings'], queryFn: getAtemSettings })
@@ -40,25 +39,9 @@ const save = useMutation({
 
 const d = computed(() => atem.data.value)
 
-// Auto transition length, entered in frames (what the switcher counts in),
-// with the approximate seconds shown when the video mode's frame rate is known.
+// Auto transition length in seconds, when the video mode's frame rate is known.
 const fps = computed(() => d.value?.frame_rate ?? 0)
 const seconds = (frames: number) => (fps.value ? `${+(frames / fps.value).toFixed(2)}s` : '')
-const rateInput = ref('')
-watch(
-  () => d.value?.mix_rate,
-  (rate) => {
-    if (rate) rateInput.value = String(rate)
-  },
-  { immediate: true },
-)
-const rateFrames = computed(() => {
-  const v = Number(rateInput.value)
-  return String(rateInput.value).trim() && Number.isInteger(v) ? v : 0
-})
-const rateValid = computed(() => rateFrames.value >= 1 && rateFrames.value <= 250)
-const rateCmd = useAtemCommand()
-const saveRate = () => rateValid.value && rateCmd.run(() => atemMixRate(rateFrames.value))
 const cameraName = (slug: string | null) => cameras.data.value?.find((c) => c.slug === slug)?.name
 // Cameras given an input the switcher doesn't have.
 const unmatched = computed(() =>
@@ -74,38 +57,25 @@ const unmatched = computed(() =>
       <template #subtitle>The switcher that decides which camera is live.</template>
     </PageHeader>
 
-    <EntryForm
-      submit-label="Save and Connect"
-      :pending="save.isPending.value"
-      :error="save.error.value"
-      error-fallback="Could not save the switcher settings."
-      @submit="save.mutate()"
-    >
-      <div class="grid grid-cols-[1fr_8rem] gap-4">
-        <FormField label="Host">
-          <Input v-model="form.host" maxlength="253" placeholder="192.168.1.240" class="font-mono" />
-          <span class="muted text-xs">Hostname or IP address; leave blank for no switcher.</span>
-        </FormField>
-        <FormField label="Port">
-          <Input v-model="form.port" type="number" min="1" max="65535" placeholder="9910" />
-        </FormField>
-      </div>
-    </EntryForm>
-
-    <Card v-if="d?.connected">
-      <h3 class="text-sm font-semibold">Auto Transition</h3>
-      <form class="flex flex-wrap items-end gap-3" @submit.prevent="saveRate">
-        <FormField label="Length (frames)">
-          <Input v-model="rateInput" type="number" min="1" max="250" step="1" class="w-32" />
-        </FormField>
-        <span class="muted pb-2 text-sm">
-          <template v-if="rateValid"><template v-if="fps">≈ {{ seconds(rateFrames) }} at {{ +fps.toFixed(2) }} fps</template></template>
-          <span v-else class="error">1–250 frames</span>
-        </span>
-        <Button type="submit" :disabled="!rateValid || rateCmd.busy.value || rateFrames === d.mix_rate">Save</Button>
-      </form>
-      <p class="muted text-xs">How long Auto's mix takes, the same as Rate on the switcher.</p>
-      <MutationError v-if="rateCmd.error.value" :error="rateCmd.error.value" fallback="Could not set the transition length." />
+    <Card>
+      <EntryForm
+        variant="nested"
+        submit-label="Save and Connect"
+        :pending="save.isPending.value"
+        :error="save.error.value"
+        error-fallback="Could not save the switcher settings."
+        @submit="save.mutate()"
+      >
+        <div class="grid grid-cols-[1fr_8rem] gap-4">
+          <FormField label="Host">
+            <Input v-model="form.host" maxlength="253" placeholder="192.168.1.240" class="font-mono" />
+            <span class="muted text-xs">Hostname or IP address; leave blank for no switcher.</span>
+          </FormField>
+          <FormField label="Port">
+            <Input v-model="form.port" type="number" min="1" max="65535" placeholder="9910" />
+          </FormField>
+        </div>
+      </EntryForm>
     </Card>
 
     <Card>

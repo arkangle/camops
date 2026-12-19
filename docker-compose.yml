@@ -25,10 +25,6 @@ services:
       - "8090:8080"
     depends_on:
       - db
-      - cam-1
-      - cam-2
-      - cam-3
-      - atem
 
   test:
     build:
@@ -36,6 +32,7 @@ services:
       args:
         USERID: ${UID}
     image: camops
+    profiles: [dev]
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       - GOOSE_MIGRATION_DIR=/opt/app/db/migrations
@@ -83,6 +80,7 @@ services:
       dockerfile: docker/camemu/Dockerfile
     image: camops/camemu:latest
     restart: unless-stopped
+    profiles: [dev]
     environment:
       CAMEMU_NAME: "Virtual Camera 1"
       CAMEMU_ADDR: "1"
@@ -95,6 +93,7 @@ services:
       dockerfile: docker/camemu/Dockerfile
     image: camops/camemu:latest
     restart: unless-stopped
+    profiles: [dev]
     environment:
       CAMEMU_NAME: "Virtual Camera 2"
       CAMEMU_ADDR: "2"
@@ -107,6 +106,7 @@ services:
       dockerfile: docker/camemu/Dockerfile
     image: camops/camemu:latest
     restart: unless-stopped
+    profiles: [dev]
     environment:
       CAMEMU_NAME: "Virtual Camera 3"
       CAMEMU_ADDR: "3"
@@ -121,6 +121,7 @@ services:
       dockerfile: docker/atememu/Dockerfile
     image: camops/atememu:latest
     restart: unless-stopped
+    profiles: [dev]
     environment:
       ATEMEMU_NAME: "ATEM Mini Pro (emulator)"
     ports:

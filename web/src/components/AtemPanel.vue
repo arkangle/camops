@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The ATEM switcher: a Program row (click: straight to live), a Preview row
+// A broadcast's ATEM switcher: a Program row (click: straight to live), a Preview row
 // (click: select preview), Cut and Auto. Only inputs with a camera assigned
 // are shown, labelled with the camera's name, plus Black.
 import { computed, ref, watch } from 'vue'
@@ -15,13 +15,13 @@ import { atemAuto, atemMixRate, atemCut, atemPreview, atemProgram } from '@/lib/
 import { useAtem, useAtemCommand } from '@/lib/useAtem'
 import type { AtemInput, Camera } from '@/types'
 
-const props = defineProps<{ cameras: Camera[] }>()
+const props = defineProps<{ cameras: Camera[]; switcherId: number; switcherName: string }>()
 
-const atem = useAtem()
-const cmd = useAtemCommand()
+const atem = useAtem(() => props.switcherId)
+const cmd = useAtemCommand(() => props.switcherId)
 const d = computed(() => atem.data.value)
 
-// Inputs a camera is assigned to (ATEM input on the camera's edit page), then
+// Inputs a camera is assigned to (on the switcher's page), then
 // Black (input 0) last.
 const inputs = computed(() => {
   const list = d.value?.inputs ?? []
@@ -52,7 +52,7 @@ const rateSeconds = computed(() => {
   const fps = d.value?.frame_rate ?? 0
   return fps ? `${+(rateFrames.value / fps).toFixed(2)}s` : ''
 })
-const saveRate = () => rateValid.value && cmd.run(() => atemMixRate(rateFrames.value))
+const saveRate = () => rateValid.value && cmd.run((id) => atemMixRate(id, rateFrames.value))
 
 const solidProgram =
   'border-destructive bg-destructive text-white hover:bg-destructive hover:text-white dark:border-destructive dark:bg-destructive dark:hover:bg-destructive'
@@ -63,12 +63,9 @@ const solidPreview =
 <template>
   <Card>
     <div class="flex flex-wrap items-center gap-2">
-      <h3 class="text-sm font-semibold">Switcher</h3>
+      <h3 class="text-sm font-semibold">Switcher <span class="muted font-normal">· {{ switcherName }}</span></h3>
       <span v-if="d?.connected" class="muted text-xs">{{ d.product }}</span>
-      <span v-else-if="d?.configured" class="error text-xs">Not connected to {{ d.address }}</span>
-      <span v-else-if="d" class="muted text-xs">
-        No ATEM switcher set up. <RouterLink to="/atem" class="link">Set it up</RouterLink>
-      </span>
+      <span v-else-if="d" class="error text-xs">Not connected to {{ d.address }}</span>
       <div class="ml-auto flex items-center gap-1">
         <RateSelect v-model="atemRate" label="Switcher Auto-Refresh Rate" />
         <Button
@@ -82,7 +79,7 @@ const solidPreview =
           <RefreshCw :class="{ 'animate-spin': atem.isFetching.value }" />
         </Button>
         <RouterLink
-          to="/atem"
+          :to="`/atem/${switcherId}`"
           class="muted px-1 hover:text-foreground"
           aria-label="ATEM Settings"
           title="ATEM Settings"
@@ -93,7 +90,8 @@ const solidPreview =
     </div>
 
     <p v-if="d?.connected && !inputs.some((i) => i.camera)" class="muted text-sm">
-      No cameras are on switcher inputs. Set <strong>ATEM input</strong> on a camera's edit page.
+      No cameras are on this switcher's inputs.
+      <RouterLink :to="`/atem/${switcherId}`" class="link">Set them on the switcher's page</RouterLink>.
     </p>
     <template v-if="d?.connected">
       <div v-if="inputs.length" class="grid grid-cols-[4.5rem_1fr] items-center gap-x-3 gap-y-2">
@@ -107,7 +105,7 @@ const solidPreview =
             :class="i.number === d.program && solidProgram"
             :disabled="cmd.busy.value"
             :title="`${i.number}: ${i.name} — take live now`"
-            @click="cmd.run(() => atemProgram(i.number))"
+            @click="cmd.run((id) => atemProgram(id, i.number))"
           >
             {{ label(i) }}
           </Button>
@@ -122,7 +120,7 @@ const solidPreview =
             :class="i.number === d.preview && solidPreview"
             :disabled="cmd.busy.value"
             :title="`${i.number}: ${i.name} — put on preview`"
-            @click="cmd.run(() => atemPreview(i.number))"
+            @click="cmd.run((id) => atemPreview(id, i.number))"
           >
             {{ label(i) }}
           </Button>

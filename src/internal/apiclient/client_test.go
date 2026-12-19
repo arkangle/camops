@@ -74,7 +74,7 @@ func TestProblemErrors(t *testing.T) {
 
 func TestRequests(t *testing.T) {
 	c, f := newFake(t, map[string]func(http.ResponseWriter){
-		"POST /api/v1/atem/cut":             reply(map[string]any{"connected": true, "program": 2, "preview": 1}),
+		"POST /api/v1/atem/switchers/3/cut": reply(map[string]any{"connected": true, "program": 2, "preview": 1}),
 		"GET /api/v1/cameras/cam-1/pantilt": reply(map[string]any{"pan": -100, "tilt": 20}),
 		"GET /api/v1/cameras/cam-1/zoom":    reply(map[string]any{"position": 4096}),
 		"GET /api/v1/cameras/cam-1/focus": func(w http.ResponseWriter) {
@@ -100,7 +100,7 @@ func TestRequests(t *testing.T) {
 	if err := cam.PresetStore(ctx, 7); err != nil {
 		t.Fatal(err)
 	}
-	st, err := c.AtemCut(ctx)
+	st, err := c.AtemCut(ctx, 3)
 	if err != nil || st.Program == nil || *st.Program != 2 {
 		t.Fatalf("cut = %+v, %v", st, err)
 	}
@@ -124,7 +124,7 @@ func TestRequests(t *testing.T) {
 		"POST /api/v1/cameras/cam-1/pantilt/move",
 		"POST /api/v1/cameras/cam-1/pantilt/stop",
 		"PUT /api/v1/cameras/cam-1/presets/7",
-		"POST /api/v1/atem/cut",
+		"POST /api/v1/atem/switchers/3/cut",
 		"GET /api/v1/cameras/cam-1/pantilt",
 		"GET /api/v1/cameras/cam-1/zoom",
 		"GET /api/v1/cameras/cam-1/focus",

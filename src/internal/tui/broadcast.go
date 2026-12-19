@@ -63,7 +63,12 @@ func (s *broadcastScreen) title(a *App) string {
 	return s.summary.Name
 }
 
-func (s *broadcastScreen) wantsAtem() bool { return true }
+func (s *broadcastScreen) atemSwitcher() int64 {
+	if s.b == nil || s.b.AtemSwitcher == nil {
+		return 0
+	}
+	return s.b.AtemSwitcher.ID
+}
 
 func (s *broadcastScreen) show(a *App) tea.Cmd {
 	s.shown = true
@@ -178,9 +183,9 @@ func (s *broadcastScreen) take(a *App, row, i int) tea.Cmd {
 	}
 	n := ins[i].Number
 	if row == 0 {
-		return a.atemCommand(func(ctx context.Context) (apiclient.AtemState, error) { return a.c.AtemProgram(ctx, n) })
+		return a.atemCommand(func(ctx context.Context, id int64) (apiclient.AtemState, error) { return a.c.AtemProgram(ctx, id, n) })
 	}
-	return a.atemCommand(func(ctx context.Context) (apiclient.AtemState, error) { return a.c.AtemPreview(ctx, n) })
+	return a.atemCommand(func(ctx context.Context, id int64) (apiclient.AtemState, error) { return a.c.AtemPreview(ctx, id, n) })
 }
 
 func (s *broadcastScreen) cut(a *App) tea.Cmd {
@@ -198,9 +203,9 @@ func (s *broadcastScreen) auto(a *App) tea.Cmd {
 }
 
 func (s *broadcastScreen) switcherView(a *App, p *page) {
-	head := sTitle.Render("Switcher")
+	head := sTitle.Render("Switcher " + s.b.AtemSwitcher.Name)
 	if s.area == 0 {
-		head = sAccent.Render("▸ Switcher")
+		head = sAccent.Render("▸ Switcher " + s.b.AtemSwitcher.Name)
 	}
 	d := a.atem
 	switch {
@@ -213,10 +218,8 @@ func (s *broadcastScreen) switcherView(a *App, p *page) {
 		if d.FrameRate > 0 {
 			head += sMuted.Render(fmt.Sprintf(" · Auto %d frames (%.2fs)", d.MixRate, float64(d.MixRate)/d.FrameRate))
 		}
-	case d.Configured:
-		head += "  " + sError.Render("Not connected to "+d.Address)
 	default:
-		head += "  " + sMuted.Render("No ATEM switcher set up (set it up in the web UI).")
+		head += "  " + sError.Render("Not connected to "+d.Address)
 	}
 	p.add(head)
 	if d == nil || !d.Connected {
@@ -228,7 +231,7 @@ func (s *broadcastScreen) switcherView(a *App, p *page) {
 		hasCam = hasCam || in.Camera != nil
 	}
 	if !hasCam {
-		p.add(sMuted.Render("  No cameras are on switcher inputs. Set ATEM input on a camera in the web UI."))
+		p.add(sMuted.Render("  No cameras are on this switcher's inputs. Set them on the switcher's page in the web UI."))
 	}
 	for row, label := range []string{"LIVE   ", "PREVIEW"} {
 		var items []btn
@@ -658,6 +661,8 @@ func (s *broadcastScreen) result(a *App, m result) tea.Cmd {
 		if first {
 			cmds = append(cmds, s.readPresets(a), s.readAll(a))
 		}
+		// The broadcast says which switcher (if any) to follow.
+		cmds = append(cmds, a.readAtem())
 		return tea.Batch(cmds...)
 	case strings.HasPrefix(m.tag, "live:"):
 		slug := strings.TrimPrefix(m.tag, "live:")
@@ -705,6 +710,16 @@ func (s *broadcastScreen) areas() int {
 	return 2
 }
 
+// nextArea moves to the next (dir 1) or previous (-1) area, skipping the
+// switcher when the broadcast has none.
+func (s *broadcastScreen) nextArea(dir int) {
+	n := s.areas()
+	s.area = (s.area + dir + n) % n
+	if s.area == 0 && s.atemSwitcher() == 0 {
+		s.area = (s.area + dir + n) % n
+	}
+}
+
 func (s *broadcastScreen) key(a *App, m tea.KeyPressMsg) tea.Cmd {
 	if s.b == nil {
 		if m.String() == "r" {
@@ -715,10 +730,10 @@ func (s *broadcastScreen) key(a *App, m tea.KeyPressMsg) tea.Cmd {
 	k := m.String()
 	switch k {
 	case "tab":
-		s.area = (s.area + 1) % s.areas()
+		s.nextArea(1)
 		return s.ctrl.stopAll()
 	case "shift+tab":
-		s.area = (s.area + s.areas() - 1) % s.areas()
+		s.nextArea(-1)
 		return s.ctrl.stopAll()
 	case "c":
 		return s.cut(a)
@@ -846,8 +861,10 @@ func (s *broadcastScreen) view(a *App, p *page) {
 		p.add(sMuted.Render("This broadcast has no cameras. Add some in the web UI."))
 		return
 	}
-	s.switcherView(a, p)
-	p.gap()
+	if s.atemSwitcher() != 0 {
+		s.switcherView(a, p)
+		p.gap()
+	}
 	s.buttonsView(a, p)
 	p.gap()
 	if s.showCams {
@@ -859,6 +876,9 @@ func (s *broadcastScreen) view(a *App, p *page) {
 
 func (s *broadcastScreen) keys(a *App) string {
 	tab := sKey.Render("tab") + " switcher/buttons/controls · "
+	if s.atemSwitcher() == 0 {
+		tab = sKey.Render("tab") + " buttons/controls · "
+	}
 	switch s.area {
 	case 0:
 		return tab + hints(sKey.Render("←→"), "input", sKey.Render("↑↓"), "live/preview", sKey.Render("enter"), "take", sKey.Render("c"), "cut", sKey.Render("a"), "auto")

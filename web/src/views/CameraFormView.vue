@@ -38,7 +38,6 @@ interface Form {
   timeout_ms: string
   retries: string
   description: string
-  atem_input: string
 }
 
 const form = reactive<Form>({
@@ -51,7 +50,6 @@ const form = reactive<Form>({
   timeout_ms: '2000',
   retries: '0',
   description: '',
-  atem_input: '',
 })
 
 function fromCamera(c: Camera): Form {
@@ -65,7 +63,6 @@ function fromCamera(c: Camera): Form {
     timeout_ms: String(c.timeout_ms),
     retries: String(c.retries),
     description: c.description,
-    atem_input: c.atem_input ? String(c.atem_input) : '',
   }
 }
 
@@ -91,7 +88,6 @@ function body(): CameraCreate {
     timeout_ms: num(form.timeout_ms),
     retries: num(form.retries),
     description: form.description,
-    atem_input: num(form.atem_input) ?? 0, // 0 = not on the switcher
   }
 }
 
@@ -110,7 +106,6 @@ const save = useMutation({
   onSuccess: (cam) => {
     queryClient.invalidateQueries({ queryKey: ['cameras'] })
     queryClient.invalidateQueries({ queryKey: ['camera'] })
-    queryClient.invalidateQueries({ queryKey: ['atem'] }) // which camera is on which input
     router.push(editing.value && fromList.value ? '/cameras' : `/cameras/${cam.slug}`)
   },
 })
@@ -176,9 +171,6 @@ function cancel() {
         </FormField>
         <FormField label="Retries">
           <Input v-model="form.retries" type="number" min="0" max="10" />
-        </FormField>
-        <FormField label="ATEM Input">
-          <Input v-model="form.atem_input" type="number" min="1" max="40" placeholder="None" />
         </FormField>
       </div>
       <FormField label="Description">

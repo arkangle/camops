@@ -32,7 +32,14 @@ export default createRouter({
       component: () => import('@/views/BroadcastView.vue'),
       props: (r) => ({ id: Number(r.params.id) }),
     },
-    { path: '/atem', name: 'atem', component: () => import('@/views/AtemSettingsView.vue') },
+    { path: '/atem', name: 'switchers', component: () => import('@/views/AtemSwitchersView.vue') },
+    { path: '/atem/new', name: 'switcher-new', component: () => import('@/views/AtemSwitcherView.vue') },
+    {
+      path: '/atem/:id(\\d+)',
+      name: 'switcher',
+      component: () => import('@/views/AtemSwitcherView.vue'),
+      props: (r) => ({ id: Number(r.params.id) }),
+    },
     { path: '/:pathMatch(.*)*', redirect: '/cameras' },
   ],
 })

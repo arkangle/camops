@@ -44,10 +44,10 @@ func newFakeAPI(t *testing.T) (*apiclient.Client, *fakeAPI) {
 	f := &fakeAPI{}
 	one, two := "cam-1", "cam-2"
 	cams := []map[string]any{
-		{"slug": "cam-1", "name": "Stage Left", "host": "cam-1", "port": 52381, "framing": "ip", "address": 1, "atem_input": 1},
-		{"slug": "cam-2", "name": "Stage Right", "host": "cam-2", "port": 52381, "framing": "ip", "address": 1, "atem_input": 2},
+		{"slug": "cam-1", "name": "Stage Left", "host": "cam-1", "port": 52381, "framing": "ip", "address": 1},
+		{"slug": "cam-2", "name": "Stage Right", "host": "cam-2", "port": 52381, "framing": "ip", "address": 1},
 	}
-	atem := map[string]any{"configured": true, "connected": true, "product": "ATEM Mini", "program": 1, "preview": 2,
+	atem := map[string]any{"id": 7, "name": "Main", "connected": true, "product": "ATEM Mini", "program": 1, "preview": 2,
 		"inputs": []map[string]any{{"number": 0, "name": "Black"}, {"number": 1, "name": "Cam1", "camera": one}, {"number": 2, "name": "Cam2", "camera": two}}}
 	routes := map[string]any{
 		"GET /api/v1/cameras":               cams,
@@ -57,14 +57,15 @@ func newFakeAPI(t *testing.T) (*apiclient.Client, *fakeAPI) {
 		"GET /api/v1/cameras/cam-1/pantilt": map[string]any{"pan": 5, "tilt": 6},
 		"GET /api/v1/cameras/cam-2/pantilt": map[string]any{"pan": 7, "tilt": 8},
 		"GET /api/v1/cameras/cam-1/zoom":    map[string]any{"position": 4096},
-		"GET /api/v1/broadcasts":            []map[string]any{{"id": 4, "name": "Sunday", "camera_count": 2}},
-		"GET /api/v1/broadcasts/4": map[string]any{"id": 4, "name": "Sunday", "cameras": cams, "buttons": []map[string]any{
+		"GET /api/v1/broadcasts":            []map[string]any{{"id": 4, "name": "Sunday", "camera_count": 2}, {"id": 5, "name": "Plain", "camera_count": 1}},
+		"GET /api/v1/broadcasts/5":          map[string]any{"id": 5, "name": "Plain", "cameras": cams[:1], "buttons": []map[string]any{}},
+		"GET /api/v1/broadcasts/4": map[string]any{"id": 4, "name": "Sunday", "atem_switcher": map[string]any{"id": 7, "name": "Main"}, "cameras": cams, "buttons": []map[string]any{
 			{"id": 10, "name": "Pulpit", "position": 0, "shots": []map[string]any{{"camera": "cam-1", "preset": 1}}},
 			{"id": 11, "name": "Wide both", "position": 1, "shots": []map[string]any{{"camera": "cam-1", "preset": 2}, {"camera": "cam-2", "preset": 2}}},
 		}},
 		"POST /api/v1/broadcasts/4/buttons/10/recall": map[string]any{"button": map[string]any{"id": 10}, "results": []map[string]any{{"camera": "cam-1"}}},
-		"GET /api/v1/atem":                            atem,
-		"POST /api/v1/atem/cut":                       atem,
+		"GET /api/v1/atem/switchers/7/state":          atem,
+		"POST /api/v1/atem/switchers/7/cut":           atem,
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		key := r.Method + " " + r.URL.Path
@@ -370,7 +371,7 @@ func TestBroadcastRecallAndCut(t *testing.T) {
 	}
 	h.key("enter") // the first button: Pulpit
 	h.key("c")
-	wantControls(t, f, "POST /api/v1/broadcasts/4/buttons/10/recall", "POST /api/v1/atem/cut")
+	wantControls(t, f, "POST /api/v1/broadcasts/4/buttons/10/recall", "POST /api/v1/atem/switchers/7/cut")
 	if sel := s.selected["cam-1"]; sel.key != "b10" || sel.action != "recall" {
 		t.Errorf("selection = %+v", s.selected)
 	}
@@ -380,7 +381,7 @@ func TestBroadcastRecallAndCut(t *testing.T) {
 	h.key("up")
 	h.send(tea.KeyReleaseMsg{Code: tea.KeyUp})
 	h.settle()
-	wantControls(t, f, "POST /api/v1/broadcasts/4/buttons/10/recall", "POST /api/v1/atem/cut",
+	wantControls(t, f, "POST /api/v1/broadcasts/4/buttons/10/recall", "POST /api/v1/atem/switchers/7/cut",
 		"POST /api/v1/cameras/cam-2/pantilt/move", "POST /api/v1/cameras/cam-2/pantilt/stop")
 	view := h.a.render()
 	for _, want := range []string{"Pulpit", "Wide both", "LIVE", "Controlling"} {
@@ -390,12 +391,47 @@ func TestBroadcastRecallAndCut(t *testing.T) {
 	}
 }
 
-func TestHomeShowsTally(t *testing.T) {
-	h, _ := newHarness(t, true)
+// The camera list has no switcher, so no tally; nothing reads one.
+func TestHomeHasNoTally(t *testing.T) {
+	h, f := newHarness(t, true)
 	view := h.a.render()
-	for _, want := range []string{"Stage Left", "Stage Right", "LIVE", "PVW"} {
+	for _, want := range []string{"Stage Left", "Stage Right"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("home view lacks %q", want)
+		}
+	}
+	if strings.Contains(view, "LIVE") || strings.Contains(view, "PVW") {
+		t.Errorf("home view shows a tally:\n%s", view)
+	}
+	for _, r := range f.log() {
+		if strings.Contains(r, "/atem") {
+			t.Errorf("home read the switcher: %s", r)
+		}
+	}
+}
+
+// A broadcast without a switcher shows no switcher section, and c does nothing.
+func TestBroadcastWithoutSwitcher(t *testing.T) {
+	h, f := newHarness(t, true)
+	h.key("tab") // Broadcasts
+	h.key("down")
+	h.key("enter")
+	s, ok := h.a.topScreen().(*broadcastScreen)
+	if !ok || s.b == nil || s.b.Name != "Plain" {
+		t.Fatalf("top screen is %T, broadcast not loaded", h.a.topScreen())
+	}
+	h.key("c")
+	h.key("shift+tab")
+	if s.area == 0 {
+		t.Errorf("tab moved to the missing switcher")
+	}
+	view := h.a.render()
+	if strings.Contains(view, "Switcher") {
+		t.Errorf("broadcast view shows a switcher:\n%s", view)
+	}
+	for _, r := range f.log() {
+		if strings.Contains(r, "/atem") {
+			t.Errorf("read the switcher: %s", r)
 		}
 	}
 }

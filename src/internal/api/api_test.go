@@ -124,14 +124,14 @@ func newAPI(t *testing.T) *client {
 		t.Fatal(err)
 	}
 	t.Cleanup(dbpool.Close)
-	if _, err := dbpool.Exec(ctx, "TRUNCATE cameras, broadcasts, atem_settings RESTART IDENTITY CASCADE"); err != nil {
+	if _, err := dbpool.Exec(ctx, "TRUNCATE cameras, broadcasts, atem_switchers RESTART IDENTITY CASCADE"); err != nil {
 		t.Fatal(err)
 	}
 	pool := camera.NewPool(nil)
 	t.Cleanup(pool.Close)
 	actx, acancel := context.WithCancel(ctx)
 	t.Cleanup(acancel)
-	ts := httptest.NewServer(api.New(dbpool, pool, atem.NewSwitcher(actx, atem.Options{})))
+	ts := httptest.NewServer(api.New(dbpool, pool, atem.NewSwitchers(actx, atem.Options{})))
 	t.Cleanup(ts.Close)
 	return &client{t: t, url: ts.URL + api.Prefix}
 }

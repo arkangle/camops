@@ -13,8 +13,6 @@ export interface Camera {
   timeout_ms: number
   retries: number
   description: string
-  /** ATEM switcher input the camera feeds; 0 for none. */
-  atem_input: number
   created_at: string
   updated_at: string
 }
@@ -29,7 +27,6 @@ export interface CameraCreate {
   timeout_ms?: number
   retries?: number
   description?: string
-  atem_input?: number
 }
 
 export type CameraPatch = Partial<CameraCreate>
@@ -77,6 +74,8 @@ export interface BroadcastSummary {
   name: string
   description: string
   camera_count: number
+  /** The switcher the broadcast uses; 0 for none. */
+  atem_switcher_id: number
   created_at: string
   updated_at: string
 }
@@ -103,6 +102,8 @@ export interface Broadcast {
   id: number
   name: string
   description: string
+  /** The switcher the broadcast uses; null for none. */
+  atem_switcher: { id: number; name: string } | null
   cameras: Camera[]
   buttons: BroadcastButton[]
   created_at: string
@@ -113,6 +114,8 @@ export interface BroadcastBody {
   name: string
   description?: string
   cameras?: string[]
+  /** 0 for none. */
+  atem_switcher_id?: number
 }
 
 export interface ButtonBody {
@@ -127,9 +130,23 @@ export interface ButtonRun {
 
 // ---- ATEM switcher ---------------------------------------------------------------
 
-export interface AtemSettings {
+export interface AtemSwitcher {
+  id: number
+  name: string
   host: string
   port: number
+  connected: boolean
+  /** Switcher model, while connected. */
+  product: string
+  created_at: string
+  updated_at: string
+}
+
+export interface AtemSwitcherBody {
+  name: string
+  host: string
+  /** 0 for the default 9910. */
+  port?: number
 }
 
 export interface AtemInput {
@@ -141,9 +158,12 @@ export interface AtemInput {
 }
 
 export interface AtemState {
-  configured: boolean
-  connected: boolean
+  id: number
+  name: string
   address: string
+  /** Which camera is on which input; set even while not connected. */
+  cameras: { input: number; camera: string }[]
+  connected: boolean
   product: string
   inputs: AtemInput[]
   program: number | null

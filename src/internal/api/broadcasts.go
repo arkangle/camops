@@ -18,23 +18,31 @@ import (
 
 // BroadcastSummary is a broadcast in the list.
 type BroadcastSummary struct {
-	ID          int64     `json:"id"`
-	Name        string    `json:"name" example:"Sunday service"`
-	Description string    `json:"description"`
-	CameraCount int       `json:"camera_count"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID             int64     `json:"id"`
+	Name           string    `json:"name" example:"Sunday service"`
+	Description    string    `json:"description"`
+	CameraCount    int       `json:"camera_count"`
+	AtemSwitcherID int64     `json:"atem_switcher_id" doc:"The switcher the broadcast uses; 0 for none"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }
 
 // Broadcast is a broadcast with its cameras (in tile order) and buttons.
 type Broadcast struct {
-	ID          int64     `json:"id"`
-	Name        string    `json:"name" example:"Sunday service"`
-	Description string    `json:"description"`
-	Cameras     []Camera  `json:"cameras"`
-	Buttons     []Button  `json:"buttons"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID           int64              `json:"id"`
+	Name         string             `json:"name" example:"Sunday service"`
+	Description  string             `json:"description"`
+	AtemSwitcher *BroadcastSwitcher `json:"atem_switcher" doc:"The switcher the broadcast uses; null for none"`
+	Cameras      []Camera           `json:"cameras"`
+	Buttons      []Button           `json:"buttons"`
+	CreatedAt    time.Time          `json:"created_at"`
+	UpdatedAt    time.Time          `json:"updated_at"`
+}
+
+// BroadcastSwitcher names the switcher a broadcast uses.
+type BroadcastSwitcher struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name" example:"Main"`
 }
 
 // Button is a named shot list: recalling it moves every camera in its shots.
@@ -59,16 +67,18 @@ type Shot struct {
 
 // BroadcastCreate is the body of POST /broadcasts.
 type BroadcastCreate struct {
-	Name        string   `json:"name" minLength:"1" maxLength:"200"`
-	Description string   `json:"description,omitempty" maxLength:"2000"`
-	Cameras     []string `json:"cameras,omitempty" doc:"Camera slugs, in tile order"`
+	Name           string   `json:"name" minLength:"1" maxLength:"200"`
+	Description    string   `json:"description,omitempty" maxLength:"2000"`
+	Cameras        []string `json:"cameras,omitempty" doc:"Camera slugs, in tile order"`
+	AtemSwitcherID int64    `json:"atem_switcher_id,omitempty" minimum:"0" doc:"The switcher to use; 0 or omitted for none"`
 }
 
 // BroadcastPatch is the body of PATCH /broadcasts/{id}; omitted fields are kept.
 type BroadcastPatch struct {
-	Name        *string   `json:"name,omitempty" minLength:"1" maxLength:"200"`
-	Description *string   `json:"description,omitempty" maxLength:"2000"`
-	Cameras     *[]string `json:"cameras,omitempty" doc:"Camera slugs, in tile order. Shots on cameras left out are deleted."`
+	Name           *string   `json:"name,omitempty" minLength:"1" maxLength:"200"`
+	Description    *string   `json:"description,omitempty" maxLength:"2000"`
+	Cameras        *[]string `json:"cameras,omitempty" doc:"Camera slugs, in tile order. Shots on cameras left out are deleted."`
+	AtemSwitcherID *int64    `json:"atem_switcher_id,omitempty" minimum:"0" doc:"The switcher to use; 0 for none"`
 }
 
 // ButtonBody is the body of POST and PATCH on buttons.
@@ -123,6 +133,19 @@ func toText(p *string) pgtype.Text {
 	return pgtype.Text{String: *p, Valid: true}
 }
 
+// switcherID checks a broadcast's switcher exists and maps 0 to none.
+func switcherID(ctx context.Context, q *db.Queries, id int64) (pgtype.Int8, error) {
+	if id == 0 {
+		return pgtype.Int8{}, nil
+	}
+	if _, err := q.GetAtemSwitcher(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+		return pgtype.Int8{}, huma.Error422UnprocessableEntity(fmt.Sprintf("switcher %d not found", id))
+	} else if err != nil {
+		return pgtype.Int8{}, err
+	}
+	return pgtype.Int8{Int64: id, Valid: true}, nil
+}
+
 func toShot(r db.ListBroadcastShotsRow) Shot {
 	sh := Shot{Camera: r.CameraSlug, Preset: ptrInt(r.Preset), Pan: ptrInt(r.Pan), Tilt: ptrInt(r.Tilt),
 		Zoom: ptrInt(r.Zoom), Focus: ptrInt(r.Focus)}
@@ -173,6 +196,13 @@ func (s *Server) loadBroadcast(ctx context.Context, id int64) (Broadcast, error)
 		UpdatedAt: b.UpdatedAt.Time, Cameras: make([]Camera, 0, len(cams)), Buttons: make([]Button, 0, len(buttons))}
 	for _, c := range cams {
 		out.Cameras = append(out.Cameras, toCamera(c))
+	}
+	if b.AtemSwitcherID.Valid {
+		sw, err := s.q.GetAtemSwitcher(ctx, b.AtemSwitcherID.Int64)
+		if err != nil {
+			return Broadcast{}, err
+		}
+		out.AtemSwitcher = &BroadcastSwitcher{ID: sw.ID, Name: sw.Name}
 	}
 	byButton := map[int64][]Shot{}
 	for _, r := range shots {
@@ -383,7 +413,7 @@ func (s *Server) registerBroadcasts(api huma.API) {
 			out := make([]BroadcastSummary, 0, len(rows))
 			for _, r := range rows {
 				out = append(out, BroadcastSummary{ID: r.ID, Name: r.Name, Description: r.Description,
-					CameraCount: int(r.CameraCount), CreatedAt: r.CreatedAt.Time, UpdatedAt: r.UpdatedAt.Time})
+					CameraCount: int(r.CameraCount), AtemSwitcherID: r.AtemSwitcherID.Int64, CreatedAt: r.CreatedAt.Time, UpdatedAt: r.UpdatedAt.Time})
 			}
 			return &struct{ Body []BroadcastSummary }{out}, nil
 		})
@@ -393,7 +423,11 @@ func (s *Server) registerBroadcasts(api huma.API) {
 	huma.Register(api, o, func(ctx context.Context, in *struct{ Body BroadcastCreate }) (*broadcastOutput, error) {
 		var id int64
 		err := s.inTx(ctx, func(q *db.Queries) error {
-			b, err := q.CreateBroadcast(ctx, db.CreateBroadcastParams{Name: in.Body.Name, Description: in.Body.Description})
+			sw, err := switcherID(ctx, q, in.Body.AtemSwitcherID)
+			if err != nil {
+				return err
+			}
+			b, err := q.CreateBroadcast(ctx, db.CreateBroadcastParams{Name: in.Body.Name, Description: in.Body.Description, AtemSwitcherID: sw})
 			if err != nil {
 				return err
 			}
@@ -424,9 +458,14 @@ func (s *Server) registerBroadcasts(api huma.API) {
 				if err != nil {
 					return err
 				}
-				p := db.UpdateBroadcastParams{ID: b.ID, Name: b.Name, Description: b.Description}
+				p := db.UpdateBroadcastParams{ID: b.ID, Name: b.Name, Description: b.Description, AtemSwitcherID: b.AtemSwitcherID}
 				set(&p.Name, in.Body.Name)
 				set(&p.Description, in.Body.Description)
+				if in.Body.AtemSwitcherID != nil {
+					if p.AtemSwitcherID, err = switcherID(ctx, q, *in.Body.AtemSwitcherID); err != nil {
+						return err
+					}
+				}
 				if _, err := q.UpdateBroadcast(ctx, p); err != nil {
 					return err
 				}

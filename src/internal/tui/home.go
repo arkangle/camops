@@ -28,7 +28,7 @@ type home struct {
 func newHome() *home { return &home{base: newBase()} }
 
 func (s *home) title(a *App) string { return [...]string{"Cameras", "Broadcasts"}[s.tab] }
-func (s *home) wantsAtem() bool     { return s.tab == 0 }
+func (s *home) atemSwitcher() int64 { return 0 }
 
 func (s *home) show(a *App) tea.Cmd {
 	return tea.Batch(
@@ -90,7 +90,7 @@ func (s *home) update(a *App, msg tea.Msg) tea.Cmd {
 	case clickMsg:
 		if t, ok := strings.CutPrefix(m.id, "tab:"); ok {
 			s.tab, _ = strconv.Atoi(t)
-			return tea.Batch(a.scheduleAtem(), a.readAtem())
+			return nil
 		}
 		if r, ok := strings.CutPrefix(m.id, "row:"); ok {
 			i, _ := strconv.Atoi(r)
@@ -101,7 +101,6 @@ func (s *home) update(a *App, msg tea.Msg) tea.Cmd {
 		switch m.String() {
 		case "tab", "shift+tab", "left", "right":
 			s.tab = 1 - s.tab
-			return tea.Batch(a.scheduleAtem(), a.readAtem())
 		case "up", "k":
 			s.cur[s.tab] = max(0, s.cur[s.tab]-1)
 		case "down", "j":
@@ -113,7 +112,7 @@ func (s *home) update(a *App, msg tea.Msg) tea.Cmd {
 		case "enter", "space", "o":
 			return s.open(a, s.cur[s.tab])
 		case "r":
-			return tea.Batch(s.show(a), a.readAtem())
+			return s.show(a)
 		}
 	}
 	return nil
@@ -139,19 +138,11 @@ func (s *home) view(a *App, p *page) {
 			p.add(sMuted.Render("No cameras yet. Add them in the web UI."))
 		}
 		if len(s.cameras) > 0 {
-			p.add(sHead.Render(fmt.Sprintf(" %-24s %-16s %-22s %-6s %s", "NAME", "SLUG", "HOST", "ATEM", "")))
+			p.add(sHead.Render(fmt.Sprintf(" %-24s %-16s %s", "NAME", "SLUG", "HOST")))
 		}
 		for i, c := range s.cameras {
-			atem := "—"
-			if c.AtemInput > 0 {
-				atem = strconv.Itoa(c.AtemInput)
-			}
-			row(i, fmt.Sprintf("%-24s %-16s %-22s %-6s %s", truncate(c.Name, 24), truncate(c.Slug, 16),
-				truncate(fmt.Sprintf("%s:%d", c.Host, c.Port), 22), atem, tally(a.tally(c.Slug))))
-		}
-		if a.atemErr != nil {
-			p.gap()
-			p.add(sMuted.Render("Switcher: " + a.atemErr.Error()))
+			row(i, fmt.Sprintf("%-24s %-16s %s", truncate(c.Name, 24), truncate(c.Slug, 16),
+				truncate(fmt.Sprintf("%s:%d", c.Host, c.Port), 22)))
 		}
 		return
 	}

@@ -44,8 +44,9 @@ type screen interface {
 	// hide when it is covered or closed (stop any held move).
 	show(a *App) tea.Cmd
 	hide(a *App) tea.Cmd
-	// wantsAtem says whether the app should keep the switcher state fresh.
-	wantsAtem() bool
+	// atemSwitcher is the switcher whose state the app should keep fresh;
+	// 0 for none.
+	atemSwitcher() int64
 	// id routes results back to this screen.
 	sid() int
 }
@@ -165,6 +166,7 @@ func (a *App) after(s screen, d time.Duration, what string, gen int) tea.Cmd {
 // ---- switcher state
 
 type atemResult struct {
+	id  int64 // the switcher asked
 	st  apiclient.AtemState
 	err error
 	cmd bool // from a command (not a poll)
@@ -172,35 +174,46 @@ type atemResult struct {
 
 type atemTick struct{ gen int }
 
+// readAtem reads the top screen's switcher, forgetting the state of any
+// other one.
 func (a *App) readAtem() tea.Cmd {
+	id := a.topScreen().atemSwitcher()
+	if a.atem != nil && a.atem.ID != id {
+		a.atem, a.atemErr = nil, nil
+	}
+	if id == 0 {
+		a.atemErr = nil
+		return nil
+	}
 	if a.atemFetch {
 		return nil
 	}
 	a.atemFetch = true
 	ctx, c := a.ctx, a.c
 	return func() tea.Msg {
-		st, err := c.Atem(ctx)
-		return atemResult{st: st, err: err}
+		st, err := c.Atem(ctx, id)
+		return atemResult{id: id, st: st, err: err}
 	}
 }
 
-// atemCommand runs a switcher command; its reply is the new state.
-func (a *App) atemCommand(fn func(ctx context.Context) (apiclient.AtemState, error)) tea.Cmd {
+// atemCommand runs a command on the switcher in a.atem; its reply is the new
+// state.
+func (a *App) atemCommand(fn func(ctx context.Context, id int64) (apiclient.AtemState, error)) tea.Cmd {
 	a.flash, a.info = "", ""
 	a.atemBusy = true
-	ctx := a.ctx
+	ctx, id := a.ctx, a.atem.ID
 	return func() tea.Msg {
-		st, err := fn(ctx)
-		return atemResult{st: st, err: err, cmd: true}
+		st, err := fn(ctx, id)
+		return atemResult{id: id, st: st, err: err, cmd: true}
 	}
 }
 
 // scheduleAtem plans the next switcher read, as the web UI does: every 100ms
 // while a transition runs, else at the chosen rate (Off: no polling), and no
-// faster than 10s when no switcher is set up.
+// only for a screen with a switcher.
 func (a *App) scheduleAtem() tea.Cmd {
 	a.atemGen++
-	if !a.topScreen().wantsAtem() {
+	if a.topScreen().atemSwitcher() == 0 {
 		return nil
 	}
 	var d time.Duration
@@ -209,8 +222,6 @@ func (a *App) scheduleAtem() tea.Cmd {
 		d = 100 * time.Millisecond
 	case a.cfg.AtemRate <= 0:
 		return nil
-	case a.atem != nil && !a.atem.Configured:
-		d = max(time.Duration(a.cfg.AtemRate)*time.Millisecond, 10*time.Second)
 	default:
 		d = time.Duration(a.cfg.AtemRate) * time.Millisecond
 	}
@@ -312,6 +323,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.atemBusy = false
 		} else {
 			a.atemFetch = false
+		}
+		if m.id != a.topScreen().atemSwitcher() {
+			return a, a.scheduleAtem() // the screen moved on to another switcher
 		}
 		if m.err != nil {
 			if m.cmd {

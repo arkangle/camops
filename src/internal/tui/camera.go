@@ -65,7 +65,7 @@ func newCameraScreen(c apiclient.Camera) *cameraScreen {
 }
 
 func (s *cameraScreen) title(a *App) string { return s.cam.Name }
-func (s *cameraScreen) wantsAtem() bool     { return true }
+func (s *cameraScreen) atemSwitcher() int64 { return 0 }
 func (s *cameraScreen) m(a *App) *apiclient.Cam {
 	return a.c.Cam(s.cam.Slug)
 }
@@ -276,7 +276,7 @@ func (s *cameraScreen) key(a *App, m tea.KeyPressMsg) tea.Cmd {
 	case "shift+tab":
 		return s.setTab(a, (s.tab+len(cameraTabs)-1)%len(cameraTabs))
 	case "r":
-		cmds := []tea.Cmd{s.readStatus(a), s.readPresets(a), a.readAtem()}
+		cmds := []tea.Cmd{s.readStatus(a), s.readPresets(a)}
 		if s.tab == 2 {
 			cmds = append(cmds, s.readImage(a))
 		}

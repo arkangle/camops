@@ -10,8 +10,9 @@ import QueryState from '@arkangle/govue-web/components/QueryState.vue'
 import { Input } from '@arkangle/govue-web/ui/input'
 import { Textarea } from '@arkangle/govue-web/ui/textarea'
 import { Checkbox } from '@arkangle/govue-web/ui/checkbox'
+import { NativeSelect } from '@arkangle/govue-web/ui/native-select'
 import { Button } from '@arkangle/govue-web/ui/button'
-import { createBroadcast, getBroadcast, listCameras, updateBroadcast } from '@/lib/api'
+import { createBroadcast, getBroadcast, listCameras, listSwitchers, updateBroadcast } from '@/lib/api'
 import type { Broadcast } from '@/types'
 
 const props = defineProps<{ id?: number }>()
@@ -24,13 +25,15 @@ const editing = computed(() => props.id !== undefined)
 const fromList = computed(() => route.query.from === 'list')
 
 const cameras = useQuery({ queryKey: ['cameras'], queryFn: listCameras })
+const switchers = useQuery({ queryKey: ['switchers'], queryFn: listSwitchers })
 const broadcast = useQuery({
   queryKey: computed(() => ['broadcast', props.id]),
   queryFn: () => getBroadcast(props.id!),
   enabled: editing,
 })
 
-const form = reactive({ name: '', description: '', cameras: [] as string[] })
+// switcher: the switcher's id as a string; '0' for none.
+const form = reactive({ name: '', description: '', cameras: [] as string[], switcher: '0' })
 
 watch(
   () => broadcast.data.value,
@@ -39,6 +42,7 @@ watch(
     form.name = b.name
     form.description = b.description
     form.cameras = b.cameras.map((c) => c.slug)
+    form.switcher = String(b.atem_switcher?.id ?? 0)
   },
   { immediate: true },
 )
@@ -59,7 +63,12 @@ function move(i: number, by: number) {
 
 const save = useMutation({
   mutationFn: (): Promise<Broadcast> => {
-    const body = { name: form.name.trim(), description: form.description, cameras: form.cameras }
+    const body = {
+      name: form.name.trim(),
+      description: form.description,
+      cameras: form.cameras,
+      atem_switcher_id: Number(form.switcher),
+    }
     return editing.value ? updateBroadcast(props.id!, body) : createBroadcast(body)
   },
   onSuccess: (b) => {
@@ -108,6 +117,17 @@ function cancel() {
       </FormField>
       <FormField label="Description">
         <Textarea v-model="form.description" maxlength="2000" rows="2" />
+      </FormField>
+
+      <FormField label="Switcher">
+        <NativeSelect v-model="form.switcher">
+          <option value="0">None</option>
+          <option v-for="s in switchers.data.value" :key="s.id" :value="String(s.id)">{{ s.name }}</option>
+        </NativeSelect>
+        <span class="muted text-xs">
+          The ATEM switcher this broadcast controls. With none, the broadcast has no switcher panel.
+          <RouterLink to="/atem" class="link">Manage switchers</RouterLink>
+        </span>
       </FormField>
 
       <div class="flex flex-col gap-2 text-sm">

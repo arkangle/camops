@@ -191,32 +191,32 @@ func (c *Client) StoreButton(ctx context.Context, id, button int) (ButtonRun, er
 
 // ---- ATEM switcher ---------------------------------------------------------------
 
-// Atem reads the switcher's program, preview and inputs.
-func (c *Client) Atem(ctx context.Context) (AtemState, error) {
+// Atem reads switcher id's program, preview and inputs.
+func (c *Client) Atem(ctx context.Context, id int64) (AtemState, error) {
 	var out AtemState
-	return out, c.get(ctx, "/atem", &out)
+	return out, c.get(ctx, fmt.Sprintf("/atem/switchers/%d/state", id), &out)
 }
 
 // AtemPreview puts an input on preview.
-func (c *Client) AtemPreview(ctx context.Context, input int) (AtemState, error) {
+func (c *Client) AtemPreview(ctx context.Context, id int64, input int) (AtemState, error) {
 	var out AtemState
-	return out, c.post(ctx, fmt.Sprintf("/atem/preview/%d", input), nil, &out)
+	return out, c.post(ctx, fmt.Sprintf("/atem/switchers/%d/preview/%d", id, input), nil, &out)
 }
 
 // AtemProgram puts an input straight on program (live).
-func (c *Client) AtemProgram(ctx context.Context, input int) (AtemState, error) {
+func (c *Client) AtemProgram(ctx context.Context, id int64, input int) (AtemState, error) {
 	var out AtemState
-	return out, c.post(ctx, fmt.Sprintf("/atem/program/%d", input), nil, &out)
+	return out, c.post(ctx, fmt.Sprintf("/atem/switchers/%d/program/%d", id, input), nil, &out)
 }
 
 // AtemCut swaps program and preview at once.
-func (c *Client) AtemCut(ctx context.Context) (AtemState, error) {
+func (c *Client) AtemCut(ctx context.Context, id int64) (AtemState, error) {
 	var out AtemState
-	return out, c.post(ctx, "/atem/cut", nil, &out)
+	return out, c.post(ctx, fmt.Sprintf("/atem/switchers/%d/cut", id), nil, &out)
 }
 
 // AtemAuto runs the mix transition from preview to program.
-func (c *Client) AtemAuto(ctx context.Context) (AtemState, error) {
+func (c *Client) AtemAuto(ctx context.Context, id int64) (AtemState, error) {
 	var out AtemState
-	return out, c.post(ctx, "/atem/auto", nil, &out)
+	return out, c.post(ctx, fmt.Sprintf("/atem/switchers/%d/auto", id), nil, &out)
 }

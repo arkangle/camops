@@ -19,6 +19,7 @@ import { cameraApi, getBroadcast } from '@/lib/api'
 import { presetsKey, useCommand } from '@/lib/useCommand'
 import { usePtzf } from '@/lib/usePtzf'
 import { statusRate } from '@/lib/statusRate'
+import { provideSwitcher } from '@/lib/useAtem'
 
 const props = defineProps<{ id: number }>()
 const route = useRoute()
@@ -30,6 +31,8 @@ const broadcast = useQuery({
   queryFn: () => getBroadcast(props.id),
 })
 const cameras = computed(() => broadcast.data.value?.cameras ?? [])
+// Tally badges on this page follow the broadcast's switcher, if it has one.
+provideSwitcher(computed(() => broadcast.data.value?.atem_switcher?.id ?? 0))
 
 // The camera the shared controls drive. Kept locally (so a switch takes effect
 // at once) and mirrored to ?cam= so a reload keeps it.
@@ -95,7 +98,12 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
         </p>
 
         <div v-else class="flex flex-col gap-6">
-          <AtemPanel :cameras="data.cameras" />
+          <AtemPanel
+            v-if="data.atem_switcher"
+            :cameras="data.cameras"
+            :switcher-id="data.atem_switcher.id"
+            :switcher-name="data.atem_switcher.name"
+          />
           <ShotButtons :broadcast="data" />
 
           <div class="flex flex-wrap items-center gap-2">

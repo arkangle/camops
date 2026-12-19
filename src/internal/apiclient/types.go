@@ -15,7 +15,6 @@ type Camera struct {
 	TimeoutMs   int       `json:"timeout_ms"`
 	Retries     int       `json:"retries"`
 	Description string    `json:"description"`
-	AtemInput   int       `json:"atem_input"` // 0 for none
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 }
@@ -55,12 +54,13 @@ type PresetRecord struct {
 
 // BroadcastSummary is a broadcast in the list.
 type BroadcastSummary struct {
-	ID          int       `json:"id"`
-	Name        string    `json:"name"`
-	Description string    `json:"description"`
-	CameraCount int       `json:"camera_count"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID             int       `json:"id"`
+	Name           string    `json:"name"`
+	Description    string    `json:"description"`
+	CameraCount    int       `json:"camera_count"`
+	AtemSwitcherID int64     `json:"atem_switcher_id"` // 0 for none
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }
 
 // Shot is what a button does to one camera: recall a preset, or move to a
@@ -85,13 +85,20 @@ type Button struct {
 
 // Broadcast is a saved multi-camera setup.
 type Broadcast struct {
-	ID          int       `json:"id"`
-	Name        string    `json:"name"`
-	Description string    `json:"description"`
-	Cameras     []Camera  `json:"cameras"`
-	Buttons     []Button  `json:"buttons"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID           int                `json:"id"`
+	Name         string             `json:"name"`
+	Description  string             `json:"description"`
+	AtemSwitcher *BroadcastSwitcher `json:"atem_switcher"` // nil for none
+	Cameras      []Camera           `json:"cameras"`
+	Buttons      []Button           `json:"buttons"`
+	CreatedAt    time.Time          `json:"created_at"`
+	UpdatedAt    time.Time          `json:"updated_at"`
+}
+
+// BroadcastSwitcher names the switcher a broadcast uses.
+type BroadcastSwitcher struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
 }
 
 // ButtonRun is the result of recalling or storing a button.
@@ -111,9 +118,10 @@ type AtemInput struct {
 	Camera    *string `json:"camera"` // slug of the camera on this input
 }
 
-// AtemState is the switcher's program, preview and inputs.
+// AtemState is a switcher's program, preview and inputs.
 type AtemState struct {
-	Configured   bool        `json:"configured"`
+	ID           int64       `json:"id"`
+	Name         string      `json:"name"`
 	Connected    bool        `json:"connected"`
 	Address      string      `json:"address"`
 	Product      string      `json:"product"`

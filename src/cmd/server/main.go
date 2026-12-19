@@ -93,13 +93,15 @@ func run(logger *slog.Logger) error {
 	cams := camera.NewPool(logger)
 	defer cams.Close()
 
-	// The ATEM switcher session lives for the whole process; settings changes
-	// through the API reconnect it.
-	sw := atem.NewSwitcher(ctx, atemOptions(logger))
-	if st, err := db.New(dbpool).GetAtemSettings(ctx); err != nil {
-		logger.Warn("reading ATEM settings", "err", err)
+	// A session with each saved ATEM switcher lives for the whole process;
+	// changes through the API reconnect or drop them.
+	sw := atem.NewSwitchers(ctx, atemOptions(logger))
+	if rows, err := db.New(dbpool).ListAtemSwitchers(ctx); err != nil {
+		logger.Warn("reading ATEM switchers", "err", err)
 	} else {
-		sw.Configure(st.Host, int(st.Port))
+		for _, r := range rows {
+			sw.Configure(r.ID, r.Host, int(r.Port))
+		}
 	}
 
 	port := os.Getenv("PORT")

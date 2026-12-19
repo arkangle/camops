@@ -438,3 +438,52 @@ func (w *Switcher) Client() *Client {
 	defer w.mu.Unlock()
 	return w.client
 }
+
+// Switchers holds one Switcher (and its session) per saved switcher, by id.
+type Switchers struct {
+	ctx context.Context
+	opt Options
+
+	mu sync.Mutex
+	m  map[int64]*Switcher
+}
+
+// NewSwitchers returns an empty pool; sessions it starts stop when ctx ends.
+func NewSwitchers(ctx context.Context, opt Options) *Switchers {
+	return &Switchers{ctx: ctx, opt: opt, m: map[int64]*Switcher{}}
+}
+
+// Configure connects switcher id to host:port, replacing its previous
+// connection if the address changed.
+func (p *Switchers) Configure(id int64, host string, port int) {
+	p.mu.Lock()
+	w, ok := p.m[id]
+	if !ok {
+		w = NewSwitcher(p.ctx, p.opt)
+		p.m[id] = w
+	}
+	p.mu.Unlock()
+	w.Configure(host, port)
+}
+
+// Remove disconnects switcher id and forgets it.
+func (p *Switchers) Remove(id int64) {
+	p.mu.Lock()
+	w, ok := p.m[id]
+	delete(p.m, id)
+	p.mu.Unlock()
+	if ok {
+		w.Configure("", 0)
+	}
+}
+
+// Client returns switcher id's client, or nil when it isn't configured.
+func (p *Switchers) Client(id int64) *Client {
+	p.mu.Lock()
+	w := p.m[id]
+	p.mu.Unlock()
+	if w == nil {
+		return nil
+	}
+	return w.Client()
+}

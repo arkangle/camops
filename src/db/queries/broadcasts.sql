@@ -6,10 +6,10 @@ FROM broadcasts b ORDER BY b.name, b.id;
 SELECT * FROM broadcasts WHERE id = $1;
 
 -- name: CreateBroadcast :one
-INSERT INTO broadcasts (name, description) VALUES ($1, $2) RETURNING *;
+INSERT INTO broadcasts (name, description, atem_switcher_id) VALUES ($1, $2, $3) RETURNING *;
 
 -- name: UpdateBroadcast :one
-UPDATE broadcasts SET name = $2, description = $3, updated_at = now() WHERE id = $1 RETURNING *;
+UPDATE broadcasts SET name = $2, description = $3, atem_switcher_id = $4, updated_at = now() WHERE id = $1 RETURNING *;
 
 -- name: DeleteBroadcast :execrows
 DELETE FROM broadcasts WHERE id = $1;

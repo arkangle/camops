@@ -1,7 +1,8 @@
 import { api as govueApi, ApiError, type ApiOptions } from '@arkangle/govue-web'
 import type {
   AEMode,
-  AtemSettings,
+  AtemSwitcher,
+  AtemSwitcherBody,
   AtemState,
   Broadcast,
   BroadcastBody,
@@ -155,12 +156,21 @@ export const storeButton = (id: number, bid: number) => post<ButtonRun>(`/broadc
 
 // ---- ATEM switcher ---------------------------------------------------------------
 
-export const getAtem = () => get<AtemState>('/atem')
-export const getAtemSettings = () => get<AtemSettings>('/atem/settings')
-export const setAtemSettings = (body: AtemSettings) => request<AtemSettings>('/atem/settings', { method: 'PUT', body })
-export const atemPreview = (input: number) => post<AtemState>(`/atem/preview/${input}`)
-export const atemProgram = (input: number) => post<AtemState>(`/atem/program/${input}`)
-export const atemCut = () => post<AtemState>('/atem/cut')
-export const atemAuto = () => post<AtemState>('/atem/auto')
-export const atemMixRate = (frames: number) =>
-  request<AtemState>('/atem/mix-rate', { method: 'PUT', body: { frames } })
+const sw = (id: number) => `/atem/switchers/${id}`
+export const listSwitchers = () => get<AtemSwitcher[]>('/atem/switchers')
+export const getSwitcher = (id: number) => get<AtemSwitcher>(sw(id))
+export const createSwitcher = (body: AtemSwitcherBody) =>
+  request<AtemSwitcher>('/atem/switchers', { method: 'POST', body })
+export const updateSwitcher = (id: number, body: AtemSwitcherBody) =>
+  request<AtemSwitcher>(sw(id), { method: 'PUT', body })
+export const deleteSwitcher = (id: number) => del(sw(id))
+export const getAtem = (id: number) => get<AtemState>(`${sw(id)}/state`)
+/** Puts a camera on a switcher input; an empty slug frees the input. */
+export const setAtemCamera = (id: number, input: number, camera: string) =>
+  request<AtemState>(`${sw(id)}/inputs/${input}`, { method: 'PUT', body: { camera } })
+export const atemPreview = (id: number, input: number) => post<AtemState>(`${sw(id)}/preview/${input}`)
+export const atemProgram = (id: number, input: number) => post<AtemState>(`${sw(id)}/program/${input}`)
+export const atemCut = (id: number) => post<AtemState>(`${sw(id)}/cut`)
+export const atemAuto = (id: number) => post<AtemState>(`${sw(id)}/auto`)
+export const atemMixRate = (id: number, frames: number) =>
+  request<AtemState>(`${sw(id)}/mix-rate`, { method: 'PUT', body: { frames } })

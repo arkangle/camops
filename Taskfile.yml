@@ -32,16 +32,23 @@ tasks:
   # ---- stack ----------------------------------------------------------------
 
   up:
-    desc: Build and start the API (air), the web UI, Postgres, the virtual cameras and switcher
+    desc: Build and start the API (air), the web UI, Postgres
     cmds:
       - docker compose up -d --build
+      - 'echo "web UI: {{.WEB_URL}}   API docs: {{.API_URL}}/docs   virtual cameras: http://localhost:8081-8083   virtual ATEM: http://localhost:8084"'
+    silent: true
+
+  up:dev:
+    desc: Build and start the API (air), the web UI, Postgres, the virtual cameras and switcher
+    cmds:
+      - docker compose --profile dev up -d --build
       - 'echo "web UI: {{.WEB_URL}}   API docs: {{.API_URL}}/docs   virtual cameras: http://localhost:8081-8083   virtual ATEM: http://localhost:8084"'
     silent: true
 
   down:
     desc: Stop and remove the containers (database volume is kept)
     cmds:
-      - docker compose down
+      - docker compose --profile dev down
 
   restart:
     desc: Restart the containers (resets the virtual camera's state)

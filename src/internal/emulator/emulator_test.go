@@ -102,6 +102,44 @@ func TestPositionsAndPresets(t *testing.T) {
 	})
 }
 
+func TestPresetFocus(t *testing.T) {
+	_, _, c := startEmu(t, visca.FramingIP)
+	ctx := context.Background()
+	must := func(cmd visca.Command) {
+		t.Helper()
+		if err := c.Do(ctx, cmd); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(mode visca.FocusMode, pos uint16) {
+		t.Helper()
+		m, err := c.FocusMode(ctx)
+		if err != nil || m != mode {
+			t.Fatalf("mode %v %v, want %v", m, err, mode)
+		}
+		if f, err := c.FocusPosition(ctx); err != nil || f != pos {
+			t.Fatalf("focus %X %v, want %X", f, err, pos)
+		}
+	}
+
+	// Stored in manual: recall from auto comes back manual at the stored focus.
+	must(visca.FocusModeCmd(visca.FocusManual))
+	must(visca.FocusDirect(0x100))
+	must(visca.PresetSet(2))
+	must(visca.FocusDirect(0x200))
+	must(visca.FocusModeCmd(visca.FocusAuto))
+	must(visca.PresetRecall(2))
+	check(visca.FocusManual, 0x100)
+
+	// Stored in auto: recall from manual goes back to auto, focus left alone.
+	must(visca.FocusModeCmd(visca.FocusAuto))
+	must(visca.PresetSet(3))
+	must(visca.FocusModeCmd(visca.FocusManual))
+	must(visca.FocusDirect(0x300))
+	must(visca.PresetRecall(3))
+	check(visca.FocusAuto, 0x300)
+}
+
 func TestFocusRequiresManual(t *testing.T) {
 	_, _, c := startEmu(t, visca.FramingIP)
 	ctx := context.Background()

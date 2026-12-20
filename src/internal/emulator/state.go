@@ -34,6 +34,7 @@ var defaultSettings = map[visca.Setting]byte{
 type preset struct {
 	Pan, Tilt   float64
 	Zoom, Focus float64
+	FocusMode   visca.FocusMode
 }
 
 // Camera is the virtual camera's state. It is safe for concurrent use.
@@ -285,11 +286,14 @@ func (c *Camera) Apply(r visca.Request) ([]byte, visca.ErrorCode) {
 		c.panDir, c.tiltDir = visca.PanStop, visca.TiltStop
 		c.pan, c.tilt = 0, 0
 	case visca.OpPresetSet:
-		c.presets[r.Preset] = preset{Pan: c.pan, Tilt: c.tilt, Zoom: c.zoom, Focus: c.focus}
+		c.presets[r.Preset] = preset{Pan: c.pan, Tilt: c.tilt, Zoom: c.zoom, Focus: c.focus, FocusMode: c.focusMode}
 	case visca.OpPresetRecall:
 		if p, ok := c.presets[r.Preset]; ok {
 			c.stopAll()
 			c.pan, c.tilt, c.zoom = p.Pan, p.Tilt, p.Zoom
+			// Like real cameras, a preset brings back its focus mode, and in
+			// manual its focus position; in auto, autofocus sets the position.
+			c.focusMode = p.FocusMode
 			if c.focusMode == visca.FocusManual {
 				c.focus = p.Focus
 			}
@@ -341,6 +345,8 @@ type PresetInfo struct {
 	Tilt  int16  `json:"tilt"`
 	Zoom  uint16 `json:"zoom"`
 	Focus uint16 `json:"focus"`
+	// FocusMode is the focus mode the preset restores: auto or manual.
+	FocusMode string `json:"focus_mode"`
 }
 
 // Snapshot is a JSON-friendly copy of the camera state.
@@ -398,7 +404,8 @@ func (c *Camera) Snapshot() Snapshot {
 	s.Moving.Focus = c.focusDrive.String()
 	s.Moving.PanTilt = dirString(c.panDir, c.tiltDir)
 	for n, p := range c.presets {
-		s.Presets = append(s.Presets, PresetInfo{N: n, Pan: int16(p.Pan), Tilt: int16(p.Tilt), Zoom: uint16(p.Zoom), Focus: uint16(p.Focus)})
+		s.Presets = append(s.Presets, PresetInfo{N: n, Pan: int16(p.Pan), Tilt: int16(p.Tilt), Zoom: uint16(p.Zoom), Focus: uint16(p.Focus),
+			FocusMode: p.FocusMode.String()})
 	}
 	sort.Slice(s.Presets, func(i, j int) bool { return s.Presets[i].N < s.Presets[j].N })
 	s.Limits.ZoomMax, s.Limits.FocusMax = ZoomMax, FocusMax

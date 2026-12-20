@@ -123,7 +123,7 @@ async function useCurrentFocus() {
   <Card v-if="only !== 'zoom'">
     <div class="flex items-center gap-3">
       <h3 class="text-sm font-semibold">Focus</h3>
-      <span class="muted text-xs">a / m for auto / manual.</span>
+      <span class="muted text-xs">f toggles auto / manual.</span>
       <div class="ml-auto flex gap-1">
         <Button
           size="sm"

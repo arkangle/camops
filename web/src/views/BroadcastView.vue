@@ -109,7 +109,7 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
           />
           <ShotButtons :broadcast="data" />
           <p v-if="!showCameras && activeCamera" class="muted -mt-4 text-xs">
-            Arrows and - / = move <span class="font-medium text-foreground">{{ activeCamera.name }}</span>; a / m set auto /
+            Arrows and - / = move <span class="font-medium text-foreground">{{ activeCamera.name }}</span>; f toggles auto /
             manual focus;
             1–{{ Math.min(data.cameras.length, 9) }} picks the camera.
           </p>

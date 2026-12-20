@@ -4,6 +4,7 @@
 // are shown, labelled with the camera's name, plus Black.
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import { useEventListener } from '@vueuse/core'
 import { RefreshCw, Settings } from '@lucide/vue'
 import { Card } from '@arkangle/govue-web/ui/card'
 import { Button } from '@arkangle/govue-web/ui/button'
@@ -13,6 +14,7 @@ import RateSelect from '@/components/RateSelect.vue'
 import { atemRate } from '@/lib/statusRate'
 import { atemAuto, atemMixRate, atemCut, atemPreview, atemProgram } from '@/lib/api'
 import { useAtem, useAtemCommand } from '@/lib/useAtem'
+import { ignored } from '@/lib/usePtzKeys'
 import type { AtemInput, Camera } from '@/types'
 
 const props = defineProps<{ cameras: Camera[]; switcherId: number; switcherName: string }>()
@@ -20,6 +22,24 @@ const props = defineProps<{ cameras: Camera[]; switcherId: number; switcherName:
 const atem = useAtem(() => props.switcherId)
 const cmd = useAtemCommand(() => props.switcherId)
 const d = computed(() => atem.data.value)
+
+// c cuts, a runs Auto (C / A too, for Shift or Caps Lock). Same rules as the
+// camera keys: not while typing, nor with Ctrl, Alt or Meta.
+useEventListener(
+  window,
+  'keydown',
+  (e: KeyboardEvent) => {
+    const key = e.key.toLowerCase()
+    if (key !== 'c' && key !== 'a') return
+    if (e.ctrlKey || e.metaKey || e.altKey || ignored(e)) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (e.repeat || !d.value?.connected || cmd.busy.value) return
+    if (key === 'c') cmd.run(atemCut)
+    else if (!d.value.in_transition) cmd.run(atemAuto)
+  },
+  { capture: true },
+)
 
 // Inputs a camera is assigned to (on the switcher's page), then
 // Black (input 0) last.
@@ -127,8 +147,8 @@ const solidPreview =
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <Button variant="outline" :disabled="cmd.busy.value" @click="cmd.run(atemCut)">Cut</Button>
-        <Button variant="outline" :disabled="cmd.busy.value || d.in_transition" @click="cmd.run(atemAuto)">
+        <Button variant="outline" :disabled="cmd.busy.value" title="Key: c" @click="cmd.run(atemCut)">Cut</Button>
+        <Button variant="outline" :disabled="cmd.busy.value || d.in_transition" title="Key: a" @click="cmd.run(atemAuto)">
           Auto
         </Button>
         <span v-if="d.in_transition" class="h-1.5 w-32 overflow-hidden rounded-full bg-muted">

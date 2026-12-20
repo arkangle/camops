@@ -91,7 +91,7 @@ async function reset() {
         </template>
       </div>
       <div class="flex min-w-48 flex-1 flex-col gap-3 text-sm">
-        <p class="muted text-xs">Hold an arrow to move; release to stop. Keys: arrows pan/tilt, - / = zoom, a / m auto / manual focus.</p>
+        <p class="muted text-xs">Hold an arrow to move; release to stop. Keys: arrows pan/tilt, - / = zoom, f auto / manual focus.</p>
       </div>
     </div>
 

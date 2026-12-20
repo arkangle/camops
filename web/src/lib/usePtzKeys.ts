@@ -3,25 +3,25 @@ import { useEventListener } from '@vueuse/core'
 import type { CameraApi } from '@/lib/api'
 import type { Command } from '@/lib/useCommand'
 import { useHold } from '@/lib/useHold'
-import { focusAuto, focusManual } from '@/lib/focusMode'
+import { focusToggle } from '@/lib/focusMode'
 import { panSpeed, tiltSpeed, zoomSpeed } from '@/lib/ptzSpeed'
 import type { Direction } from '@/types'
 
 const panKeys: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
 // '+' and '_' are '=' and '-' with Shift held.
 const zoomKeys: Record<string, 'tele' | 'wide'> = { '=': 'tele', '+': 'tele', '-': 'wide', _: 'wide' }
-// Upper case too, for Shift or Caps Lock.
-const focusKeys: Record<string, 'auto' | 'manual'> = { a: 'auto', A: 'auto', m: 'manual', M: 'manual' }
+// f toggles auto / manual focus (F too, for Shift or Caps Lock).
+const isFocusKey = (e: KeyboardEvent) => e.key === 'f' || e.key === 'F'
 
 // Keys are left alone while typing in a field, on a slider, or in a dialog.
-const ignored = (e: KeyboardEvent) =>
+export const ignored = (e: KeyboardEvent) =>
   (e.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable], [role="slider"], [role="dialog"]') !=
   null
 
 /**
  * Keyboard control for a page's camera: hold an arrow key to pan/tilt, = (or
  * +) to zoom in, - (or _) to zoom out; release to stop. One move at a time.
- * a sets auto focus; m sets manual focus, holding focus where it is.
+ * f toggles focus between auto and manual (manual holds focus where it is).
  * Works anywhere on the page, including on a focused tab (whose own arrow-key
  * navigation it takes over). Keys with Ctrl, Alt or Meta are left to the
  * browser (Ctrl+- still zooms the page). If slug changes while a key is held,
@@ -48,7 +48,7 @@ export function usePtzKeys(slug: Ref<string>, api: Ref<CameraApi>, cmd: Command)
     (e: KeyboardEvent) => {
       const pan = panKeys[e.key]
       const zoom = zoomKeys[e.key]
-      const focus = focusKeys[e.key]
+      const focus = isFocusKey(e)
       if ((!pan && !zoom && !focus) || e.ctrlKey || e.metaKey || e.altKey || ignored(e)) return
       e.preventDefault()
       e.stopPropagation() // e.g. a focused tab would move to the next tab
@@ -56,7 +56,7 @@ export function usePtzKeys(slug: Ref<string>, api: Ref<CameraApi>, cmd: Command)
       if (focus) {
         // One command per press; not while a move is held.
         if (hold.isActive() || !slug.value) return
-        void (focus === 'auto' ? focusAuto : focusManual)(cmd, api.value)
+        void focusToggle(cmd, api.value)
       } else if (pan)
         press(
           e.key,

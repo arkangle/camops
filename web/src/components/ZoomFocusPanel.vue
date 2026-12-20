@@ -150,9 +150,15 @@ async function useCurrentFocus() {
     <div class="flex flex-wrap items-center gap-2">
       <form class="flex items-center gap-2" @submit.prevent="setFocus">
         <Input v-model="focusTarget" type="number" min="0" max="65535" class="w-28" aria-label="Focus Position" />
+        <Button type="submit" variant="outline" size="sm" :disabled="!manual">Set Position</Button>
+      </form>
+      <Button variant="outline" size="sm" @click="cmd.run(() => api.focusOnePush(), { refresh: ['focus'] })">One-Push AF</Button>
+      <Button variant="outline" size="sm" :disabled="!manual" @click="cmd.run(() => api.focusInfinity(), { refresh: ['focus'] })">
+        Infinity
+      </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
           :disabled="readingFocus"
           title="Fill the field with the camera's current focus position"
@@ -160,12 +166,6 @@ async function useCurrentFocus() {
         >
           Use Current
         </Button>
-        <Button type="submit" variant="outline" size="sm" :disabled="!manual">Set Position</Button>
-      </form>
-      <Button variant="outline" size="sm" @click="cmd.run(() => api.focusOnePush(), { refresh: ['focus'] })">One-Push AF</Button>
-      <Button variant="outline" size="sm" :disabled="!manual" @click="cmd.run(() => api.focusInfinity(), { refresh: ['focus'] })">
-        Infinity
-      </Button>
     </div>
     <p v-if="!manual" class="muted text-xs">Focus moves need manual mode.</p>
   </Card>

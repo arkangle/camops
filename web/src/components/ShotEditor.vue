@@ -213,7 +213,7 @@ async function save() {
                   <label v-if="rows[c.slug]!.focusMode === 'manual'" class="flex flex-col gap-1 text-xs">
                     Position <Input v-model="rows[c.slug]!.focus" type="number" min="0" max="65535" class="w-24" />
                   </label>
-                  <Button type="button" variant="outline" size="sm" :disabled="!hasLive(c.slug)" @click="useCurrent(c.slug)">
+                  <Button type="button" variant="ghost" size="sm" :disabled="!hasLive(c.slug)" @click="useCurrent(c.slug)">
                     Use Current
                   </Button>
                 </div>

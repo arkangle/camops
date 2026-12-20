@@ -52,6 +52,39 @@ function setFocus() {
   const n = Number(focusTarget.value)
   if (Number.isFinite(n)) props.cmd.run(() => props.api.setFocus(n), { refresh: ['focus'] })
 }
+
+// Manual: switch to manual, then read focus and set it back, so focus stays
+// where autofocus left it, and fill the field with that position.
+const switchingToManual = ref(false)
+async function toManual() {
+  switchingToManual.value = true
+  try {
+    const pos = await props.cmd.run(
+      async () => {
+        const { position } = await props.api.getFocus()
+        await props.api.setFocusMode('manual')
+        await props.api.setFocus(position)
+        return position
+      },
+      { refresh: ['focus'] },
+    )
+    if (pos != null) focusTarget.value = String(pos)
+  } finally {
+    switchingToManual.value = false
+  }
+}
+
+// Reads the camera's focus now and fills the field; it doesn't move the camera.
+const readingFocus = ref(false)
+async function useCurrentFocus() {
+  readingFocus.value = true
+  try {
+    const r = await props.cmd.run(() => props.api.getFocus(), { refresh: ['focus'] })
+    if (r) focusTarget.value = String(r.position)
+  } finally {
+    readingFocus.value = false
+  }
+}
 </script>
 
 <template>
@@ -99,7 +132,9 @@ function setFocus() {
         <Button
           size="sm"
           :variant="manual ? 'default' : 'outline'"
-          @click="cmd.run(() => api.setFocusMode('manual'), { refresh: ['focus'] })"
+          :disabled="switchingToManual"
+          title="Switch to manual, holding focus where it is now"
+          @click="toManual"
         >
           Manual
         </Button>
@@ -112,6 +147,16 @@ function setFocus() {
     <div class="flex flex-wrap items-center gap-2">
       <form class="flex items-center gap-2" @submit.prevent="setFocus">
         <Input v-model="focusTarget" type="number" min="0" max="65535" class="w-28" aria-label="Focus Position" />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          :disabled="readingFocus"
+          title="Fill the field with the camera's current focus position"
+          @click="useCurrentFocus"
+        >
+          Use Current
+        </Button>
         <Button type="submit" variant="outline" size="sm" :disabled="!manual">Set Position</Button>
       </form>
       <Button variant="outline" size="sm" @click="cmd.run(() => api.focusOnePush(), { refresh: ['focus'] })">One-Push AF</Button>

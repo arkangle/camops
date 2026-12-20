@@ -9,6 +9,7 @@ import { useHold } from '@/lib/useHold'
 import { focusSpeed, zoomSpeed } from '@/lib/ptzSpeed'
 import type { CameraApi } from '@/lib/api'
 import type { Command } from '@/lib/useCommand'
+import { focusAuto, focusManual } from '@/lib/focusMode'
 import { ZOOM_MAX, type Status } from '@/types'
 
 // only: show just the Zoom or just the Focus card (both by default).
@@ -53,21 +54,22 @@ function setFocus() {
   if (Number.isFinite(n)) props.cmd.run(() => props.api.setFocus(n), { refresh: ['focus'] })
 }
 
-// Manual: switch to manual, then read focus and set it back, so focus stays
-// where autofocus left it, and fill the field with that position.
+// When the camera turns to manual (Manual button, the m key, or anyone else),
+// the field takes the position it's holding.
+watch(
+  () => [props.status?.focus_mode, props.status?.focus] as const,
+  ([mode, f], [was]) => {
+    if (mode === 'manual' && was !== 'manual' && f != null) focusTarget.value = String(f)
+  },
+)
+
+// Manual: switch to manual, holding focus where autofocus left it, and fill
+// the field with that position.
 const switchingToManual = ref(false)
 async function toManual() {
   switchingToManual.value = true
   try {
-    const pos = await props.cmd.run(
-      async () => {
-        const { position } = await props.api.getFocus()
-        await props.api.setFocusMode('manual')
-        await props.api.setFocus(position)
-        return position
-      },
-      { refresh: ['focus'] },
-    )
+    const pos = await focusManual(props.cmd, props.api)
     if (pos != null) focusTarget.value = String(pos)
   } finally {
     switchingToManual.value = false
@@ -121,11 +123,12 @@ async function useCurrentFocus() {
   <Card v-if="only !== 'zoom'">
     <div class="flex items-center gap-3">
       <h3 class="text-sm font-semibold">Focus</h3>
+      <span class="muted text-xs">a / m for auto / manual.</span>
       <div class="ml-auto flex gap-1">
         <Button
           size="sm"
           :variant="status?.focus_mode === 'auto' ? 'default' : 'outline'"
-          @click="cmd.run(() => api.setFocusMode('auto'), { refresh: ['focus'] })"
+          @click="focusAuto(cmd, api)"
         >
           Auto
         </Button>

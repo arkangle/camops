@@ -37,21 +37,26 @@ defineEmits<{ edit: []; remove: []; move: [by: number] }>()
     v-bind="handlers"
   >
     <HoldFill v-if="holding" />
-    <span class="relative text-base font-semibold">{{ button.name }}</span>
+    <!-- A column button tied to a camera preset: its number in the corner. -->
+    <span
+      v-if="!chips && button.shots[0]?.preset != null"
+      class="pointer-events-none absolute top-1 right-1 rounded border border-current/30 px-1 text-[0.65rem] leading-4 font-normal opacity-80"
+    >
+      {{ button.shots[0].preset }}
+    </span>
+    <!-- Padding on both sides keeps the name centred and clear of the badge. -->
+    <span
+      class="relative text-base font-semibold"
+      :class="!chips && button.shots[0]?.preset != null && 'px-7'"
+    >{{ button.name }}</span>
     <span v-if="chips" class="relative flex flex-wrap justify-center gap-1">
       <span
         v-for="s in button.shots"
         :key="s.camera"
         class="rounded border border-current/30 px-1 text-[0.65rem] leading-4 font-normal opacity-80"
       >
-        {{ camName(s.camera) }}{{ s.preset != null ? ` #${s.preset}` : '' }}
+        {{ camName(s.camera) }}
       </span>
-    </span>
-    <span
-      v-else-if="button.shots[0]?.preset != null"
-      class="relative text-[0.65rem] leading-4 font-normal opacity-80"
-    >
-      preset {{ button.shots[0].preset }}
     </span>
   </Button>
 

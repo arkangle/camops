@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -27,13 +28,20 @@ type BroadcastSummary struct {
 	UpdatedAt      time.Time `json:"updated_at"`
 }
 
+// BroadcastCamera is one of a broadcast's cameras, with the key that selects
+// it on the broadcast page.
+type BroadcastCamera struct {
+	Camera
+	Key *string `json:"key" doc:"Key that selects the camera: one character (lower case) or F1-F12; null for none" example:"1"`
+}
+
 // Broadcast is a broadcast with its cameras (in tile order) and buttons.
 type Broadcast struct {
 	ID           int64              `json:"id"`
 	Name         string             `json:"name" example:"Sunday service"`
 	Description  string             `json:"description"`
 	AtemSwitcher *BroadcastSwitcher `json:"atem_switcher" doc:"The switcher the broadcast uses; null for none"`
-	Cameras      []Camera           `json:"cameras"`
+	Cameras      []BroadcastCamera  `json:"cameras"`
 	Buttons      []Button           `json:"buttons"`
 	CreatedAt    time.Time          `json:"created_at"`
 	UpdatedAt    time.Time          `json:"updated_at"`
@@ -67,18 +75,20 @@ type Shot struct {
 
 // BroadcastCreate is the body of POST /broadcasts.
 type BroadcastCreate struct {
-	Name           string   `json:"name" minLength:"1" maxLength:"200"`
-	Description    string   `json:"description,omitempty" maxLength:"2000"`
-	Cameras        []string `json:"cameras,omitempty" doc:"Camera slugs, in tile order"`
-	AtemSwitcherID int64    `json:"atem_switcher_id,omitempty" minimum:"0" doc:"The switcher to use; 0 or omitted for none"`
+	Name           string            `json:"name" minLength:"1" maxLength:"200"`
+	Description    string            `json:"description,omitempty" maxLength:"2000"`
+	Cameras        []string          `json:"cameras,omitempty" doc:"Camera slugs, in tile order"`
+	CameraKeys     map[string]string `json:"camera_keys,omitempty" doc:"Select key by camera slug: one character or F1-F12. Cameras left out have none."`
+	AtemSwitcherID int64             `json:"atem_switcher_id,omitempty" minimum:"0" doc:"The switcher to use; 0 or omitted for none"`
 }
 
 // BroadcastPatch is the body of PATCH /broadcasts/{id}; omitted fields are kept.
 type BroadcastPatch struct {
-	Name           *string   `json:"name,omitempty" minLength:"1" maxLength:"200"`
-	Description    *string   `json:"description,omitempty" maxLength:"2000"`
-	Cameras        *[]string `json:"cameras,omitempty" doc:"Camera slugs, in tile order. Shots on cameras left out are deleted."`
-	AtemSwitcherID *int64    `json:"atem_switcher_id,omitempty" minimum:"0" doc:"The switcher to use; 0 for none"`
+	Name           *string            `json:"name,omitempty" minLength:"1" maxLength:"200"`
+	Description    *string            `json:"description,omitempty" maxLength:"2000"`
+	Cameras        *[]string          `json:"cameras,omitempty" doc:"Camera slugs, in tile order. Shots on cameras left out are deleted."`
+	CameraKeys     *map[string]string `json:"camera_keys,omitempty" doc:"Select key by camera slug, replacing every key; cameras left out have none. Omit to keep each remaining camera's key."`
+	AtemSwitcherID *int64             `json:"atem_switcher_id,omitempty" minimum:"0" doc:"The switcher to use; 0 for none"`
 }
 
 // ButtonBody is the body of POST and PATCH on buttons.
@@ -193,9 +203,13 @@ func (s *Server) loadBroadcast(ctx context.Context, id int64) (Broadcast, error)
 		return Broadcast{}, err
 	}
 	out := Broadcast{ID: b.ID, Name: b.Name, Description: b.Description, CreatedAt: b.CreatedAt.Time,
-		UpdatedAt: b.UpdatedAt.Time, Cameras: make([]Camera, 0, len(cams)), Buttons: make([]Button, 0, len(buttons))}
+		UpdatedAt: b.UpdatedAt.Time, Cameras: make([]BroadcastCamera, 0, len(cams)), Buttons: make([]Button, 0, len(buttons))}
 	for _, c := range cams {
-		out.Cameras = append(out.Cameras, toCamera(c))
+		bc := BroadcastCamera{Camera: toCamera(c.Camera)}
+		if c.Key.Valid {
+			bc.Key = &c.Key.String
+		}
+		out.Cameras = append(out.Cameras, bc)
 	}
 	if b.AtemSwitcherID.Valid {
 		sw, err := s.q.GetAtemSwitcher(ctx, b.AtemSwitcherID.Int64)
@@ -237,9 +251,13 @@ func (s *Server) inTx(ctx context.Context, fn func(q *db.Queries) error) error {
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error { return fn(s.q.WithTx(tx)) })
 }
 
-// setCameras replaces a broadcast's cameras (in order) and drops shots on
-// cameras no longer in it.
-func (s *Server) setCameras(ctx context.Context, q *db.Queries, id int64, slugs []string) error {
+// setCameras replaces a broadcast's cameras (in order) with their select
+// keys (slug -> key), and drops shots on cameras no longer in it.
+func (s *Server) setCameras(ctx context.Context, q *db.Queries, id int64, slugs []string, keys map[string]string) error {
+	keys, err := checkCameraKeys(slugs, keys)
+	if err != nil {
+		return err
+	}
 	if err := q.ClearBroadcastCameras(ctx, id); err != nil {
 		return err
 	}
@@ -255,7 +273,9 @@ func (s *Server) setCameras(ctx context.Context, q *db.Queries, id int64, slugs 
 		} else if err != nil {
 			return err
 		}
-		if err := q.AddBroadcastCamera(ctx, db.AddBroadcastCameraParams{BroadcastID: id, CameraID: cam.ID, Position: int32(i)}); err != nil {
+		k, has := keys[slug]
+		if err := q.AddBroadcastCamera(ctx, db.AddBroadcastCameraParams{BroadcastID: id, CameraID: cam.ID, Position: int32(i),
+			Key: pgtype.Text{String: k, Valid: has}}); err != nil {
 			return err
 		}
 	}
@@ -271,7 +291,7 @@ func (s *Server) setShots(ctx context.Context, q *db.Queries, broadcastID, butto
 	}
 	ids := map[string]int64{}
 	for _, c := range cams {
-		ids[c.Slug] = c.ID
+		ids[c.Camera.Slug] = c.Camera.ID
 	}
 	if err := q.ClearButtonShots(ctx, buttonID); err != nil {
 		return err
@@ -432,7 +452,7 @@ func (s *Server) registerBroadcasts(api huma.API) {
 				return err
 			}
 			id = b.ID
-			return s.setCameras(ctx, q, id, in.Body.Cameras)
+			return s.setCameras(ctx, q, id, in.Body.Cameras, in.Body.CameraKeys)
 		})
 		if err != nil {
 			return nil, err
@@ -469,10 +489,35 @@ func (s *Server) registerBroadcasts(api huma.API) {
 				if _, err := q.UpdateBroadcast(ctx, p); err != nil {
 					return err
 				}
-				if in.Body.Cameras != nil {
-					return s.setCameras(ctx, q, b.ID, *in.Body.Cameras)
+				if in.Body.Cameras == nil && in.Body.CameraKeys == nil {
+					return nil
 				}
-				return nil
+				// Whichever of cameras and keys is left out stays as it is.
+				cams, err := q.ListBroadcastCameras(ctx, b.ID)
+				if err != nil {
+					return err
+				}
+				slugs := make([]string, 0, len(cams))
+				keys := map[string]string{}
+				for _, c := range cams {
+					slugs = append(slugs, c.Camera.Slug)
+					if c.Key.Valid {
+						keys[c.Camera.Slug] = c.Key.String
+					}
+				}
+				if in.Body.Cameras != nil {
+					slugs = *in.Body.Cameras
+					// Kept keys of cameras that were dropped don't count.
+					for slug := range keys {
+						if !slices.Contains(slugs, slug) {
+							delete(keys, slug)
+						}
+					}
+				}
+				if in.Body.CameraKeys != nil {
+					keys = *in.Body.CameraKeys
+				}
+				return s.setCameras(ctx, q, b.ID, slugs, keys)
 			})
 			if err != nil {
 				return nil, err

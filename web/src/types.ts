@@ -98,13 +98,19 @@ export interface BroadcastButton {
   shots: Shot[]
 }
 
+/** A broadcast's camera, with the key that selects it on the broadcast page. */
+export type BroadcastCamera = Camera & {
+  /** One character (lower case) or F1–F12; null for none. */
+  key: string | null
+}
+
 export interface Broadcast {
   id: number
   name: string
   description: string
   /** The switcher the broadcast uses; null for none. */
   atem_switcher: { id: number; name: string } | null
-  cameras: Camera[]
+  cameras: BroadcastCamera[]
   buttons: BroadcastButton[]
   created_at: string
   updated_at: string
@@ -114,6 +120,8 @@ export interface BroadcastBody {
   name: string
   description?: string
   cameras?: string[]
+  /** Select key by camera slug; cameras left out have none. Omit to keep the keys. */
+  camera_keys?: Record<string, string>
   /** 0 for none. */
   atem_switcher_id?: number
 }

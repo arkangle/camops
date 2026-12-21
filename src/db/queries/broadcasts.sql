@@ -15,14 +15,15 @@ UPDATE broadcasts SET name = $2, description = $3, atem_switcher_id = $4, update
 DELETE FROM broadcasts WHERE id = $1;
 
 -- name: ListBroadcastCameras :many
-SELECT c.* FROM broadcast_cameras bc JOIN cameras c ON c.id = bc.camera_id
+-- The broadcast's cameras in tile order, each with its select key (or NULL).
+SELECT sqlc.embed(c), bc.key FROM broadcast_cameras bc JOIN cameras c ON c.id = bc.camera_id
 WHERE bc.broadcast_id = $1 ORDER BY bc.position;
 
 -- name: ClearBroadcastCameras :exec
 DELETE FROM broadcast_cameras WHERE broadcast_id = $1;
 
 -- name: AddBroadcastCamera :exec
-INSERT INTO broadcast_cameras (broadcast_id, camera_id, position) VALUES ($1, $2, $3);
+INSERT INTO broadcast_cameras (broadcast_id, camera_id, position, key) VALUES ($1, $2, $3, sqlc.narg(key));
 
 -- name: DeleteShotsNotInBroadcast :exec
 -- Drops shots on cameras that are no longer part of the button's broadcast.

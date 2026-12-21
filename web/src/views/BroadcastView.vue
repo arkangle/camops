@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { onKeyStroke } from '@vueuse/core'
+import { useEventListener } from '@vueuse/core'
 import { ChevronDown, ChevronUp, RefreshCw } from '@lucide/vue'
 import PageHeader from '@arkangle/govue-web/components/PageHeader.vue'
 import QueryState from '@arkangle/govue-web/components/QueryState.vue'
@@ -12,13 +12,14 @@ import { Button } from '@arkangle/govue-web/ui/button'
 import AtemPanel from '@/components/AtemPanel.vue'
 import RateSelect from '@/components/RateSelect.vue'
 import CameraTile from '@/components/CameraTile.vue'
+import { keyLabel, normalizeKey } from '@/lib/cameraKeys'
 import PanTiltPanel from '@/components/PanTiltPanel.vue'
 import ZoomFocusPanel from '@/components/ZoomFocusPanel.vue'
 import ShotButtons from '@/components/ShotButtons.vue'
 import { cameraApi, getBroadcast } from '@/lib/api'
 import { presetsKey, useCommand } from '@/lib/useCommand'
 import { usePtzf } from '@/lib/usePtzf'
-import { usePtzKeys } from '@/lib/usePtzKeys'
+import { ignored, usePtzKeys } from '@/lib/usePtzKeys'
 import { statusRate } from '@/lib/statusRate'
 import { provideSwitcher } from '@/lib/useAtem'
 
@@ -59,13 +60,24 @@ usePtzKeys(active, api, cmd)
 const showControls = ref(false)
 const status = usePtzf(computed(() => (showControls.value ? active.value : '')))
 
-// Keys 1–9 pick a camera, unless typing.
-const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
-onKeyStroke(digits, (e) => {
-  if ((e.target as HTMLElement | null)?.closest('input, textarea, select, [role="dialog"]')) return
-  const cam = cameras.value[Number(e.key) - 1]
-  if (cam) active.value = cam.slug
-})
+// Each camera's key (set on the Edit Broadcast page) selects it, unless
+// typing, in a dialog, or with Ctrl, Alt or Meta. A matched key's browser
+// action is cancelled, so F5 selects a camera instead of reloading.
+useEventListener(
+  window,
+  'keydown',
+  (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || ignored(e)) return
+    const k = normalizeKey(e.key)
+    const cam = k ? cameras.value.find((c) => c.key === k) : undefined
+    if (!cam) return
+    e.preventDefault()
+    e.stopPropagation()
+    active.value = cam.slug
+  },
+  { capture: true },
+)
+const keyed = computed(() => cameras.value.filter((c) => c.key))
 
 // A tile's preset chip: make that camera active and recall the preset on it.
 async function recallPreset(slug: string, n: number) {
@@ -111,10 +123,10 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
           <!-- One tile per row on phones; wider screens fit as many ~15rem tiles as there is room for. -->
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">
             <CameraTile
-              v-for="(c, i) in data.cameras"
+              v-for="c in data.cameras"
               :key="c.slug"
               :camera="c"
-              :index="i"
+              :shortcut="c.key"
               :active="c.slug === active"
               @select="active = c.slug"
               @recall-preset="(n) => recallPreset(c.slug, n)"
@@ -134,8 +146,17 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
           </div>
           <p v-if="!showControls && activeCamera" class="muted -mt-4 text-xs">
             Arrows and - / = move <span class="font-medium text-foreground">{{ activeCamera.name }}</span>; f toggles auto /
-            manual focus;
-            1–{{ Math.min(data.cameras.length, 9) }} picks the camera.
+            manual focus.
+            <template v-if="keyed.length">
+              Cameras:
+              <template v-for="(c, i) in keyed" :key="c.slug">
+                <span v-if="i" aria-hidden="true"> · </span>
+                <kbd class="num font-medium text-foreground">{{ keyLabel(c.key!) }}</kbd> {{ c.name }}
+              </template>
+            </template>
+            <template v-else>
+              No camera keys set: <RouterLink :to="`/broadcasts/${id}/edit`" class="link">add some</RouterLink>.
+            </template>
           </p>
 
           <template v-if="showControls">

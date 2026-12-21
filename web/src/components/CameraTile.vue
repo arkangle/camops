@@ -3,9 +3,11 @@ import { computed, toRef } from 'vue'
 import { errorMessage } from '@arkangle/govue-web'
 import TallyBadge from './TallyBadge.vue'
 import { usePresets, usePtzf } from '@/lib/usePtzf'
+import { keyLabel } from '@/lib/cameraKeys'
 import { ZOOM_MAX, type Camera } from '@/types'
 
-const props = defineProps<{ camera: Camera; index: number; active: boolean }>()
+// shortcut: the key that selects the camera on the broadcast page, or null.
+const props = defineProps<{ camera: Camera; shortcut: string | null; active: boolean }>()
 defineEmits<{ select: []; 'recall-preset': [n: number] }>()
 
 const slug = toRef(() => props.camera.slug)
@@ -35,12 +37,12 @@ const more = computed(() => Math.max(0, (presets.data.value?.length ?? 0) - MAX_
   >
     <div class="flex items-center gap-2">
       <span
-        v-if="index < 9"
-        class="num flex size-5 items-center justify-center rounded text-xs"
+        v-if="shortcut"
+        class="num flex h-5 min-w-5 items-center justify-center rounded px-1 text-xs"
         :class="active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'"
-        :title="`Press ${index + 1} to select`"
+        :title="`Press ${keyLabel(shortcut)} to select`"
       >
-        {{ index + 1 }}
+        {{ keyLabel(shortcut) }}
       </span>
       <span class="min-w-0 flex-1 truncate font-medium">{{ camera.name }}</span>
       <TallyBadge :slug="camera.slug" />

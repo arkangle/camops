@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"fmt"
 	"strconv"
 	"testing"
 
@@ -130,3 +131,65 @@ func TestBroadcasts(t *testing.T) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+func TestBroadcastCameraKeys(t *testing.T) {
+	c := newAPI(t)
+	for _, slug := range []string{"a", "b", "c"} {
+		c.addCamera(slug, 1) // never contacted
+	}
+	keysOf := func(b api.Broadcast) map[string]string {
+		out := map[string]string{}
+		for _, cam := range b.Cameras {
+			if cam.Key != nil {
+				out[cam.Slug] = *cam.Key
+			}
+		}
+		return out
+	}
+	expect := func(b api.Broadcast, want map[string]string) {
+		t.Helper()
+		if got := keysOf(b); fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Fatalf("keys %v, want %v", got, want)
+		}
+	}
+
+	// Create: upper case is kept as lower case, function keys as F1-F12; b has none.
+	var b api.Broadcast
+	c.call("POST", "/broadcasts", map[string]any{"name": "Show", "cameras": []string{"a", "b", "c"},
+		"camera_keys": map[string]string{"a": "W", "c": "f5"}}, 201, &b)
+	expect(b, map[string]string{"a": "w", "c": "F5"})
+	id := itoa(b.ID)
+	c.call("GET", "/broadcasts/"+id, nil, 200, &b)
+	expect(b, map[string]string{"a": "w", "c": "F5"})
+
+	// Reordering or dropping cameras keeps the remaining cameras' keys.
+	c.call("PATCH", "/broadcasts/"+id, map[string]any{"cameras": []string{"c", "a"}}, 200, &b)
+	if b.Cameras[0].Slug != "c" {
+		t.Fatalf("order: %+v", b.Cameras)
+	}
+	expect(b, map[string]string{"a": "w", "c": "F5"})
+
+	// Keys alone replace every key; a camera left out has none.
+	c.call("PATCH", "/broadcasts/"+id, map[string]any{"camera_keys": map[string]string{"a": "1"}}, 200, &b)
+	expect(b, map[string]string{"a": "1"})
+	c.call("PATCH", "/broadcasts/"+id, map[string]any{"cameras": []string{"a", "b", "c"},
+		"camera_keys": map[string]string{"a": "1", "b": "F12", "c": "x"}}, 200, &b)
+	expect(b, map[string]string{"a": "1", "b": "F12", "c": "x"})
+
+	// Bad keys change nothing.
+	for _, bad := range []map[string]string{
+		{"a": "1", "b": "1"}, // used twice
+		{"a": "X", "b": "x"}, // same key, any case
+		{"a": "f"},           // focus
+		{"a": "c"},           // switcher cut
+		{"a": "-"},           // zoom
+		{"a": " "},           // space
+		{"a": "ab"},          // two characters
+		{"a": "F13"},         // no such function key
+		{"zz": "1"},          // not in the broadcast
+	} {
+		c.call("PATCH", "/broadcasts/"+id, map[string]any{"camera_keys": bad}, 422, nil)
+	}
+	c.call("GET", "/broadcasts/"+id, nil, 200, &b)
+	expect(b, map[string]string{"a": "1", "b": "F12", "c": "x"})
+}

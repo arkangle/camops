@@ -13,6 +13,7 @@ import { Checkbox } from '@arkangle/govue-web/ui/checkbox'
 import { NativeSelect } from '@arkangle/govue-web/ui/native-select'
 import { Button } from '@arkangle/govue-web/ui/button'
 import { createBroadcast, getBroadcast, listCameras, listSwitchers, updateBroadcast } from '@/lib/api'
+import { keyLabel, keyProblem, normalizeKey } from '@/lib/cameraKeys'
 import type { Broadcast } from '@/types'
 
 const props = defineProps<{ id?: number }>()
@@ -32,8 +33,15 @@ const broadcast = useQuery({
   enabled: editing,
 })
 
-// switcher: the switcher's id as a string; '0' for none.
-const form = reactive({ name: '', description: '', cameras: [] as string[], switcher: '0' })
+// switcher: the switcher's id as a string; '0' for none. keys: each camera's
+// select key by slug (absent for none).
+const form = reactive({
+  name: '',
+  description: '',
+  cameras: [] as string[],
+  keys: {} as Record<string, string>,
+  switcher: '0',
+})
 
 watch(
   () => broadcast.data.value,
@@ -42,6 +50,7 @@ watch(
     form.name = b.name
     form.description = b.description
     form.cameras = b.cameras.map((c) => c.slug)
+    form.keys = Object.fromEntries(b.cameras.filter((c) => c.key).map((c) => [c.slug, c.key!]))
     form.switcher = String(b.atem_switcher?.id ?? 0)
   },
   { immediate: true },
@@ -51,6 +60,38 @@ const nameOf = (slug: string) => cameras.data.value?.find((c) => c.slug === slug
 
 function toggle(slug: string, on: boolean | 'indeterminate') {
   form.cameras = on === true ? [...form.cameras, slug] : form.cameras.filter((s) => s !== slug)
+}
+
+// The Key field records the key pressed (F1–F12 too, which can't be typed
+// into a text box). Backspace or Delete clears it; Tab moves on as usual.
+function captureKey(slug: string, e: KeyboardEvent) {
+  if (e.key === 'Tab' || e.ctrlKey || e.metaKey || e.altKey) return
+  e.preventDefault()
+  if (e.key === 'Backspace' || e.key === 'Delete') {
+    delete form.keys[slug]
+    return
+  }
+  const k = normalizeKey(e.key)
+  if (k) form.keys[slug] = k
+}
+
+// What's wrong with each camera's key, by slug; checked again by the server.
+const keyProblems = computed(() => {
+  const out: Record<string, string> = {}
+  const seen = new Map<string, string>()
+  for (const slug of form.cameras) {
+    const k = form.keys[slug]
+    if (!k) continue
+    const problem = keyProblem(k, seen)
+    if (problem) out[slug] = problem
+    else seen.set(k, nameOf(slug))
+  }
+  return out
+})
+const hasKeyProblems = computed(() => Object.keys(keyProblems.value).length > 0)
+
+function submit() {
+  if (!hasKeyProblems.value) save.mutate()
 }
 
 function move(i: number, by: number) {
@@ -67,6 +108,8 @@ const save = useMutation({
       name: form.name.trim(),
       description: form.description,
       cameras: form.cameras,
+      // Only cameras still in the broadcast; the others have no key.
+      camera_keys: Object.fromEntries(form.cameras.filter((s) => form.keys[s]).map((s) => [s, form.keys[s]!])),
       atem_switcher_id: Number(form.switcher),
     }
     return editing.value ? updateBroadcast(props.id!, body) : createBroadcast(body)
@@ -109,7 +152,7 @@ function cancel() {
       :pending="save.isPending.value"
       :error="save.error.value"
       error-fallback="Could not save the broadcast."
-      @submit="save.mutate()"
+      @submit="submit"
       @cancel="cancel"
     >
       <FormField label="Name">
@@ -145,28 +188,45 @@ function cancel() {
         </label>
       </div>
 
-      <div v-if="form.cameras.length > 1" class="flex flex-col gap-1 text-sm">
-        <span class="font-medium">Order on Screen</span>
+      <div v-if="form.cameras.length" class="flex flex-col gap-1 text-sm">
+        <span class="font-medium">Order on Screen and Keys</span>
         <ol class="flex flex-col gap-1">
-          <li v-for="(slug, i) in form.cameras" :key="slug" class="flex items-center gap-2 rounded-md border px-2 py-1">
-            <span class="num muted w-5">{{ i + 1 }}</span>
-            <span class="flex-1">{{ nameOf(slug) }}</span>
-            <Button type="button" variant="ghost" size="icon-xs" :disabled="i === 0" aria-label="Move Up" @click="move(i, -1)">
-              <ArrowUp />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              :disabled="i === form.cameras.length - 1"
-              aria-label="Move Down"
-              @click="move(i, 1)"
-            >
-              <ArrowDown />
-            </Button>
+          <li v-for="(slug, i) in form.cameras" :key="slug" class="flex flex-col gap-1 rounded-md border px-2 py-1">
+            <div class="flex items-center gap-2">
+              <span class="num muted w-5">{{ i + 1 }}</span>
+              <span class="flex-1">{{ nameOf(slug) }}</span>
+              <button
+                type="button"
+                class="num h-7 w-14 rounded-md border bg-background px-1 text-center text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                :class="keyProblems[slug] ? 'border-destructive' : form.keys[slug] ? '' : 'muted'"
+                :aria-label="`Key for ${nameOf(slug)}`"
+                title="Click, then press a key (F1–F12 too). Backspace clears."
+                @keydown="(e) => captureKey(slug, e)"
+              >
+                {{ form.keys[slug] ? keyLabel(form.keys[slug]!) : 'No key' }}
+              </button>
+              <Button type="button" variant="ghost" size="icon-xs" :disabled="i === 0" aria-label="Move Up" @click="move(i, -1)">
+                <ArrowUp />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                :disabled="i === form.cameras.length - 1"
+                aria-label="Move Down"
+                @click="move(i, 1)"
+              >
+                <ArrowDown />
+              </Button>
+            </div>
+            <p v-if="keyProblems[slug]" class="error pl-7 text-xs">{{ keyProblems[slug] }}</p>
           </li>
         </ol>
-        <p class="muted text-xs">Keys 1–9 select cameras in this order on the control screen.</p>
+        <p class="muted text-xs">
+          Press a camera's key on the broadcast page to select it. Click a Key box, then press the key: one character or
+          F1–F12. Backspace clears it.
+        </p>
+        <p v-if="hasKeyProblems" class="error text-xs">Fix the keys above to save.</p>
       </div>
 
       <p v-if="removedWithShots.length" class="error text-sm">

@@ -176,3 +176,31 @@ export interface AtemState {
   /** Frames per second of the switcher's video mode; 0 if unknown. */
   frame_rate: number
 }
+
+/** Preset buttons the preset grids show: 3×3, 4×3 or 4×4. */
+export type PresetCount = 9 | 12 | 16
+
+/** Every camops-wide preference by name; each is its own database row. */
+export interface PreferencesBody {
+  pan_speed: number
+  tilt_speed: number
+  zoom_speed: number
+  focus_speed: number
+  preset_count: PresetCount
+}
+
+/** camops-wide preferences, saved in the database and shared by every browser. */
+export interface Preferences extends PreferencesBody {
+  updated_at: string
+}
+
+/** A preference's name: the key in Preferences and its database row. */
+export type PreferenceName = keyof PreferencesBody
+
+/** One preference (GET/PUT /preferences/{name}). */
+export interface Preference {
+  name: PreferenceName
+  value: number
+  /** Zero time if it has never been saved. */
+  updated_at: string
+}

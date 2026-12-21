@@ -1,18 +1,20 @@
 <script setup lang="ts">
 // A camera column's preset buttons. Normally one "Preset #N" per preset camops
-// has recorded as stored; with `full`, all 16 slots as a grid (stored ones
-// dotted), followed by any stored presets outside 1–16. Click/hold behaviour
+// has recorded as stored; with `full`, slots 1..N as a grid (N from the
+// Settings page's preset count; stored ones dotted), followed by any stored
+// presets outside 1..N. Click/hold behaviour
 // comes from the parent's long-press.
 import { computed, toRef } from 'vue'
 import { Button } from '@arkangle/govue-web/ui/button'
 import HoldFill from './HoldFill.vue'
 import { usePresets } from '@/lib/usePtzf'
+import { presetColumns, presetCount } from '@/lib/preferences'
 import { selectedClass, type LastAction } from '@/lib/buttonStyles'
 import type { PresetRecord } from '@/types'
 
 const props = defineProps<{
   slug: string
-  /** Show all 16 slots. */
+  /** Show slots 1..N as a grid. */
   full: boolean
   /** Presets the column already has as named buttons (hidden unless full). */
   exclude: number[]
@@ -23,14 +25,14 @@ const props = defineProps<{
   handlersFor: (n: number) => Record<string, unknown>
 }>()
 
-const QUICK = Array.from({ length: 16 }, (_, i) => i + 1)
+const quick = computed(() => Array.from({ length: presetCount.value }, (_, i) => i + 1))
 
 const presets = usePresets(toRef(() => props.slug))
 const known = computed(() => new Map((presets.data.value ?? []).map((p) => [p.number, p])))
 // The "Preset #N" rows: stored presets, minus named ones; in full mode only those outside the grid.
 const listed = computed(() =>
   (presets.data.value ?? []).filter((p) =>
-    props.full ? p.number < 1 || p.number > 16 : !props.exclude.includes(p.number),
+    props.full ? p.number < 1 || p.number > presetCount.value : !props.exclude.includes(p.number),
   ),
 )
 
@@ -46,9 +48,9 @@ function describe(n: number): string {
 
 <template>
   <div v-if="full || listed.length" class="flex flex-col gap-2 border-t pt-2">
-    <div v-if="full" class="grid grid-cols-4 gap-1">
+    <div v-if="full" class="grid gap-1" :class="presetColumns(presetCount) === 3 ? 'grid-cols-3' : 'grid-cols-4'">
       <Button
-        v-for="n in QUICK"
+        v-for="n in quick"
         :key="n"
         size="sm"
         :variant="selectedFor(n) ? 'default' : 'outline'"

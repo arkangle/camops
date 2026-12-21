@@ -4,6 +4,10 @@ import type {
   AtemSwitcher,
   AtemSwitcherBody,
   AtemState,
+  Preference,
+  PreferenceName,
+  Preferences,
+  PreferencesBody,
   Broadcast,
   BroadcastBody,
   BroadcastButton,
@@ -174,3 +178,13 @@ export const atemCut = (id: number) => post<AtemState>(`${sw(id)}/cut`)
 export const atemAuto = (id: number) => post<AtemState>(`${sw(id)}/auto`)
 export const atemMixRate = (id: number, frames: number) =>
   request<AtemState>(`${sw(id)}/mix-rate`, { method: 'PUT', body: { frames } })
+
+// ---- preferences ------------------------------------------------------------
+
+export const getPreferences = () => get<Preferences>('/preferences')
+/** Saves the preferences given, together; returns them all. */
+export const patchPreferences = (body: Partial<PreferencesBody>) =>
+  request<Preferences>('/preferences', { method: 'PATCH', body })
+export const getPreference = (name: PreferenceName) => get<Preference>(`/preferences/${name}`)
+export const setPreference = (name: PreferenceName, value: number) =>
+  request<Preference>(`/preferences/${name}`, { method: 'PUT', body: { value } })

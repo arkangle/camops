@@ -1,7 +1,8 @@
 import { ref } from 'vue'
 
-// Move speeds, set in the Speed panel and shared by every control and the
-// keyboard (usePtzKeys), so moves use them even when the panel is off screen.
+// Move speeds, shared by every control and the keyboard (usePtzKeys). They're
+// saved in the database: preferences.ts loads them and the Settings page's
+// Speed panel saves them. The defaults match the database's.
 export const speedDefaults = { pan: 12, tilt: 10, zoom: 3, focus: 3 } as const
 
 export const panSpeed = ref<number>(speedDefaults.pan)

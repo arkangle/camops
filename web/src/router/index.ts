@@ -40,6 +40,7 @@ export default createRouter({
       component: () => import('@/views/AtemSwitcherView.vue'),
       props: (r) => ({ id: Number(r.params.id) }),
     },
+    { path: '/settings', name: 'settings', component: () => import('@/views/SettingsView.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/cameras' },
   ],
 })

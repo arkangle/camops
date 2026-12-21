@@ -14,7 +14,6 @@ import RateSelect from '@/components/RateSelect.vue'
 import CameraTile from '@/components/CameraTile.vue'
 import PanTiltPanel from '@/components/PanTiltPanel.vue'
 import ZoomFocusPanel from '@/components/ZoomFocusPanel.vue'
-import SpeedPanel from '@/components/SpeedPanel.vue'
 import ShotButtons from '@/components/ShotButtons.vue'
 import { cameraApi, getBroadcast } from '@/lib/api'
 import { presetsKey, useCommand } from '@/lib/useCommand'
@@ -157,15 +156,11 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
               </button>
             </div>
             <!-- Keyed by camera: switching unmounts the panels, which stops any held move on the old camera. -->
-            <!-- Wide screens: Pan/Tilt and Zoom on the left, Focus and Speed on the right. -->
+            <!-- Wide screens: Pan/Tilt on the left; Zoom above Focus on the right. -->
             <div v-if="active" :key="active" class="grid items-start gap-4 lg:grid-cols-2">
+              <PanTiltPanel :api="api" :cmd="cmd" :status="status.data.value" />
               <div class="flex flex-col gap-4">
-                <PanTiltPanel :api="api" :cmd="cmd" :status="status.data.value" />
-                <ZoomFocusPanel :api="api" :cmd="cmd" :status="status.data.value" only="zoom" />
-              </div>
-              <div class="flex flex-col gap-4">
-                <ZoomFocusPanel :api="api" :cmd="cmd" :status="status.data.value" only="focus" />
-                <SpeedPanel />
+                <ZoomFocusPanel :api="api" :cmd="cmd" :status="status.data.value" />
               </div>
             </div>
           </div>

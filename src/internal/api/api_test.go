@@ -127,6 +127,10 @@ func newAPI(t *testing.T) *client {
 	if _, err := dbpool.Exec(ctx, "TRUNCATE cameras, broadcasts, atem_switchers RESTART IDENTITY CASCADE"); err != nil {
 		t.Fatal(err)
 	}
+	// No settings rows means the defaults.
+	if _, err := dbpool.Exec(ctx, "DELETE FROM app_settings"); err != nil {
+		t.Fatal(err)
+	}
 	pool := camera.NewPool(nil)
 	t.Cleanup(pool.Close)
 	actx, acancel := context.WithCancel(ctx)

@@ -82,6 +82,7 @@ func New(dbpool *pgxpool.Pool, pool *camera.Pool, sw *atem.Switchers) http.Handl
 		{Name: "System", Description: "Interface and protocol housekeeping."},
 		{Name: "Raw", Description: "Send arbitrary VISCA messages."},
 		{Name: "ATEM", Description: "Saved ATEM switchers: which input is on program (live) and on preview, and switching between them. Each switcher says which camera feeds each of its inputs; a broadcast uses at most one switcher."},
+		{Name: "Preferences", Description: "camops-wide preferences shared by every browser: move speeds and how many preset buttons to show."},
 		{Name: "Broadcasts", Description: "Saved multi-camera setups: their cameras and named buttons (shots) that recall or store positions on one or several cameras."},
 	}
 	api := humago.New(mux, cfg)
@@ -101,6 +102,7 @@ func New(dbpool *pgxpool.Pool, pool *camera.Pool, sw *atem.Switchers) http.Handl
 	s.registerRaw(api)
 	s.registerBroadcasts(api)
 	s.registerAtem(api)
+	s.registerPreferences(api)
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if err := dbpool.Ping(r.Context()); err != nil {

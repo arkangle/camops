@@ -11,6 +11,7 @@ import type { CameraApi } from '@/lib/api'
 import { presetsKey, type Command } from '@/lib/useCommand'
 import { useLongPress } from '@/lib/useLongPress'
 import { confirmChanges } from '@/lib/confirmSetting'
+import { presetColumns, presetCount } from '@/lib/preferences'
 import { recallClass, selectedClass, storeClass, type LastAction } from '@/lib/buttonStyles'
 import type { PresetRecord } from '@/types'
 
@@ -25,9 +26,12 @@ const presets = useQuery({
 const known = computed(() => new Map((presets.data.value ?? []).map((p) => [p.number, p])))
 const refreshPresets = () => queryClient.invalidateQueries({ queryKey: presetsKey(props.slug) })
 
-const quick = Array.from({ length: 16 }, (_, i) => i + 1)
+// 1..N quick buttons, N from the Settings page's preset count.
+const quick = computed(() => Array.from({ length: presetCount.value }, (_, i) => i + 1))
 // Set presets without a quick button, shown as chips.
-const others = computed(() => (presets.data.value ?? []).filter((p) => p.number < 1 || p.number > 16))
+const others = computed(() =>
+  (presets.data.value ?? []).filter((p) => p.number < 1 || p.number > presetCount.value),
+)
 
 const n = ref<string | number>(1)
 const last = ref<number | null>(null)
@@ -96,7 +100,8 @@ const press = useLongPress<number>()
 <template>
   <Card>
     <h3 class="text-sm font-semibold">Recall</h3>
-    <div class="grid grid-cols-4 gap-2 sm:grid-cols-8">
+    <!-- Rows and columns close to square: 3×3, 4×3 or 4×4. -->
+    <div class="grid max-w-md gap-2" :class="presetColumns(presetCount) === 3 ? 'grid-cols-3' : 'grid-cols-4'">
       <Button
         v-for="p in quick"
         :key="p"

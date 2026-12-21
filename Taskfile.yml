@@ -32,16 +32,16 @@ tasks:
   # ---- stack ----------------------------------------------------------------
 
   up:
-    desc: Build and start the API (air), the web UI, Postgres
+    desc: Start the API (air), the web UI, Postgres
     cmds:
-      - docker compose up -d --build
+      - docker compose up -d
       - 'echo "web UI: {{.WEB_URL}}   API docs: {{.API_URL}}/docs   virtual cameras: http://localhost:8081-8083   virtual ATEM: http://localhost:8084"'
     silent: true
 
   up:dev:
-    desc: Build and start the API (air), the web UI, Postgres, the virtual cameras and switcher
+    desc: Start the API (air), the web UI, Postgres, the virtual cameras and switcher
     cmds:
-      - docker compose --profile dev up -d --build
+      - docker compose --profile dev up -d {{.CLI_ARGS}}
       - 'echo "web UI: {{.WEB_URL}}   API docs: {{.API_URL}}/docs   virtual cameras: http://localhost:8081-8083   virtual ATEM: http://localhost:8084"'
     silent: true
 
@@ -158,7 +158,7 @@ tasks:
     desc: 'Open psql on the database, or run one statement: task psql -- "select * from cameras"'
     interactive: true
     cmds:
-      - docker compose exec db sh -c 'psql -d "$POSTGRES_DB" {{if .CLI_ARGS}}-c "$0"{{end}}' {{.CLI_ARGS}}
+      - docker compose exec -it db psql
 
   # ---- camctl (in the app container, against cam-1) -------------------------
 

@@ -55,10 +55,10 @@ const api = computed(() => cameraApi(active.value))
 const cmd = useCommand(active, api)
 // Arrows pan/tilt and -/= zoom the active camera, shown controls or not.
 usePtzKeys(active, api, cmd)
-// Camera tiles and the shared controls start hidden; while hidden they're not
-// mounted, so nothing polls the cameras.
-const showCameras = ref(false)
-const status = usePtzf(computed(() => (showCameras.value ? active.value : '')))
+// The camera tiles are always shown (and poll); the active camera's controls
+// start hidden.
+const showControls = ref(false)
+const status = usePtzf(computed(() => (showControls.value ? active.value : '')))
 
 // Keys 1–9 pick a camera, unless typing.
 const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
@@ -108,27 +108,7 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
             :switcher-name="data.atem_switcher.name"
           />
           <ShotButtons :broadcast="data" />
-          <p v-if="!showCameras && activeCamera" class="muted -mt-4 text-xs">
-            Arrows and - / = move <span class="font-medium text-foreground">{{ activeCamera.name }}</span>; f toggles auto /
-            manual focus;
-            1–{{ Math.min(data.cameras.length, 9) }} picks the camera.
-          </p>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" :aria-expanded="showCameras" @click="showCameras = !showCameras">
-              <ChevronUp v-if="showCameras" />
-              <ChevronDown v-else />
-              {{ showCameras ? 'Hide Cameras & Controls' : 'Show Cameras & Controls' }}
-            </Button>
-            <template v-if="showCameras">
-              <RateSelect v-model="statusRate" label="Camera Auto-Refresh Rate" />
-              <Button variant="ghost" size="icon-sm" aria-label="Refresh All Cameras" title="Refresh All Cameras" @click="refreshAll">
-                <RefreshCw />
-              </Button>
-            </template>
-          </div>
-
-          <template v-if="showCameras">
           <!-- One tile per row on phones; wider screens fit as many ~15rem tiles as there is room for. -->
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">
             <CameraTile
@@ -142,6 +122,24 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
             />
           </div>
 
+          <div class="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" :aria-expanded="showControls" @click="showControls = !showControls">
+              <ChevronUp v-if="showControls" />
+              <ChevronDown v-else />
+              {{ showControls ? 'Hide Controls' : 'Show Controls' }}
+            </Button>
+            <RateSelect v-model="statusRate" label="Camera Auto-Refresh Rate" />
+            <Button variant="ghost" size="icon-sm" aria-label="Refresh All Cameras" title="Refresh All Cameras" @click="refreshAll">
+              <RefreshCw />
+            </Button>
+          </div>
+          <p v-if="!showControls && activeCamera" class="muted -mt-4 text-xs">
+            Arrows and - / = move <span class="font-medium text-foreground">{{ activeCamera.name }}</span>; f toggles auto /
+            manual focus;
+            1–{{ Math.min(data.cameras.length, 9) }} picks the camera.
+          </p>
+
+          <template v-if="showControls">
           <div class="flex flex-col gap-3">
             <h2 class="text-base font-semibold">
               Controlling <span class="text-primary">{{ activeCamera?.name ?? '—' }}</span>

@@ -146,6 +146,8 @@ export interface AtemSwitcher {
   connected: boolean
   /** Switcher model, while connected. */
   product: string
+  /** Saved Auto (mix) length in frames; camops sets it on the switcher before each Auto. */
+  mix_frames: number
   created_at: string
   updated_at: string
 }
@@ -169,6 +171,8 @@ export interface AtemState {
   id: number
   name: string
   address: string
+  /** Saved Auto (mix) length in frames; set even while not connected. */
+  mix_frames: number
   /** Which camera is on which input; set even while not connected. */
   cameras: { input: number; camera: string }[]
   connected: boolean
@@ -180,6 +184,7 @@ export interface AtemState {
   /** 0-10000 while in_transition. */
   position: number
   /** Mix transition (Auto) length in frames. */
+  /** The switcher's own Auto length in frames, while connected. */
   mix_rate: number
   /** Frames per second of the switcher's video mode; 0 if unknown. */
   frame_rate: number

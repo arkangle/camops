@@ -16,6 +16,7 @@ import { Input } from '@arkangle/govue-web/ui/input'
 import { Button } from '@arkangle/govue-web/ui/button'
 import { NativeSelect } from '@arkangle/govue-web/ui/native-select'
 import { RefreshCw } from '@lucide/vue'
+import AutoFramesPanel from '@/components/AutoFramesPanel.vue'
 import RateSelect from '@/components/RateSelect.vue'
 import { atemRate } from '@/lib/statusRate'
 import { createSwitcher, deleteSwitcher, getSwitcher, listCameras, setAtemCamera, updateSwitcher } from '@/lib/api'
@@ -83,9 +84,6 @@ async function onDelete() {
   if (ok) remove.mutate()
 }
 
-// Auto transition length in seconds, when the video mode's frame rate is known.
-const fps = computed(() => d.value?.frame_rate ?? 0)
-const seconds = (frames: number) => (fps.value ? `${+(frames / fps.value).toFixed(2)}s` : '')
 const cameraName = (slug: string) => cameras.data.value?.find((c) => c.slug === slug)?.name ?? slug
 
 // Cameras can be put on inputs 1-40 (not Black, bars, colours and the like).
@@ -156,7 +154,6 @@ const unmatched = computed(() =>
           <span class="size-2 rounded-full" :class="d?.connected ? 'bg-success' : d ? 'bg-destructive' : 'bg-muted'" />
           <span v-if="d?.connected" class="text-sm">
             Connected to {{ d.product }} at {{ d.address }}
-            <span class="muted">· Auto: {{ d.mix_rate }} frames<template v-if="fps"> ({{ seconds(d.mix_rate) }})</template></span>
           </span>
           <span v-else-if="d" class="text-sm">
             Not connected to {{ d.address }}: retrying. Check the address and that the switcher is on the network.
@@ -227,6 +224,8 @@ const unmatched = computed(() =>
         </p>
         <MutationError v-if="cmd.error.value" :error="cmd.error.value" fallback="Could not set the camera." />
       </Card>
+
+      <AutoFramesPanel v-if="editing" :switcher-id="sid" />
     </template>
   </div>
 </template>

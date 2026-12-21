@@ -25,6 +25,7 @@ type AtemSwitcher struct {
 	Port      int       `json:"port" example:"9910"`
 	Connected bool      `json:"connected" doc:"camops has a session with the switcher"`
 	Product   string    `json:"product" doc:"Switcher model, while connected" example:"ATEM Mini Pro"`
+	MixFrames int       `json:"mix_frames" doc:"Saved Auto (mix) length in frames; camops sets it on the switcher before each Auto" example:"25"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -55,6 +56,7 @@ type AtemState struct {
 	ID           int64             `json:"id" doc:"Switcher id"`
 	Name         string            `json:"name" doc:"Switcher name"`
 	Address      string            `json:"address" doc:"host:port camops connects to"`
+	MixFrames    int               `json:"mix_frames" doc:"Saved Auto (mix) length in frames; set even while not connected"`
 	Cameras      []AtemCameraInput `json:"cameras" doc:"Which camera is on which input; set even while not connected"`
 	Connected    bool              `json:"connected" doc:"camops has a session with the switcher; the fields below are only set while it does"`
 	Product      string            `json:"product" doc:"Switcher model" example:"ATEM Mini Pro"`
@@ -63,7 +65,7 @@ type AtemState struct {
 	Preview      *int              `json:"preview" doc:"Input on preview"`
 	InTransition bool              `json:"in_transition" doc:"An auto transition is running"`
 	Position     int               `json:"position" doc:"Transition progress 0-10000 while in_transition"`
-	MixRate      int               `json:"mix_rate" doc:"Mix transition (Auto) length in frames"`
+	MixRate      int               `json:"mix_rate" doc:"The switcher's own mix transition (Auto) length in frames"`
 	FrameRate    float64           `json:"frame_rate" doc:"Frames per second of the switcher's video mode; 0 if unknown"`
 }
 
@@ -109,7 +111,7 @@ func switcherError(err error, name string) error {
 }
 
 func (s *Server) toSwitcher(sw db.AtemSwitcher) AtemSwitcher {
-	out := AtemSwitcher{ID: sw.ID, Name: sw.Name, Host: sw.Host, Port: int(sw.Port),
+	out := AtemSwitcher{ID: sw.ID, Name: sw.Name, Host: sw.Host, Port: int(sw.Port), MixFrames: int(sw.MixFrames),
 		CreatedAt: sw.CreatedAt.Time, UpdatedAt: sw.UpdatedAt.Time}
 	if c := s.atem.Client(sw.ID); c != nil {
 		if st := c.State(); st.Connected {
@@ -278,21 +280,50 @@ func (s *Server) registerAtem(api huma.API) {
 			}, func(st atem.State) bool { return st.Program == want })
 		})
 	huma.Register(api, o("set-atem-mix-rate", http.MethodPut, "/{id}/mix-rate", "Set the Auto transition length",
-		"Sets how many frames the mix transition (Auto) takes, as Rate does on the switcher.", cmdErrs...),
+		"Saves how many frames the mix transition (Auto) takes for this switcher, and sets it on the switcher "+
+			"while connected, as Rate does there. Saved while not connected too; camops sets it before each Auto.",
+		http.StatusNotFound, http.StatusBadGateway, http.StatusGatewayTimeout),
 		func(ctx context.Context, in *struct {
 			SwitcherPath
 			Body AtemMixRate
 		}) (*atemOutput, error) {
 			n := in.Body.Frames
+			sw, err := s.q.SetAtemSwitcherMixFrames(ctx, db.SetAtemSwitcherMixFramesParams{ID: in.ID, MixFrames: int32(n)})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil, huma.Error404NotFound(fmt.Sprintf("switcher %d not found", in.ID))
+			} else if err != nil {
+				return nil, err
+			}
+			if c := s.atem.Client(sw.ID); c == nil || !c.State().Connected {
+				st, err := s.atemState(ctx, sw)
+				if err != nil {
+					return nil, err
+				}
+				return &atemOutput{st}, nil
+			}
 			return s.atemDo(ctx, in.ID, -1, func(c *atem.Client) error { return c.SetMixRate(ctx, n) },
 				func(st atem.State) bool { return st.MixRate == n })
 		})
 	huma.Register(api, o("atem-auto", http.MethodPost, "/{id}/auto", "Auto transition",
-		"Runs the switcher's selected transition (a mix unless changed on the switcher) from preview to program. "+
+		"Runs the switcher's selected transition (a mix unless changed on the switcher) from preview to program, "+
+			"first setting its length to the switcher's saved mix_frames if the switcher has another. "+
 			"Returns once it has started; follow it with GET /atem/switchers/{id}/state.", cmdErrs...),
 		func(ctx context.Context, in *SwitcherPath) (*atemOutput, error) {
+			sw, err := s.switcher(ctx, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			n := int(sw.MixFrames)
 			var want int
 			return s.atemDo(ctx, in.ID, -1, func(c *atem.Client) error {
+				if c.State().MixRate != n {
+					if err := c.SetMixRate(ctx, n); err != nil {
+						return err
+					}
+					wctx, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
+					c.Wait(wctx, func(st atem.State) bool { return st.MixRate == n })
+					cancel()
+				}
 				want = c.State().Preview
 				return c.Auto(ctx)
 			}, func(st atem.State) bool { return st.InTransition || st.Program == want })
@@ -337,7 +368,7 @@ func (s *Server) atemDo(ctx context.Context, id int64, input int, fn func(*atem.
 
 // atemState reports a switcher's state with each input's camera.
 func (s *Server) atemState(ctx context.Context, sw db.AtemSwitcher) (AtemState, error) {
-	out := AtemState{ID: sw.ID, Name: sw.Name, Address: fmt.Sprintf("%s:%d", sw.Host, sw.Port),
+	out := AtemState{ID: sw.ID, Name: sw.Name, Address: fmt.Sprintf("%s:%d", sw.Host, sw.Port), MixFrames: int(sw.MixFrames),
 		Inputs: []AtemInput{}, Cameras: []AtemCameraInput{}}
 	rows, err := s.q.ListAtemSwitcherInputs(ctx, sw.ID)
 	if err != nil {

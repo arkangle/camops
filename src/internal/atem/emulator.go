@@ -341,3 +341,10 @@ func (e *Emulator) PressAuto() {
 	defer e.mu.Unlock()
 	e.applyLocked("panel", CmdAuto())
 }
+
+// PressRate sets the mix (Auto) length in frames, as the Rate control does.
+func (e *Emulator) PressRate(frames int) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.applyLocked("panel", CmdSetMixRate(frames))
+}

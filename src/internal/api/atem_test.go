@@ -117,9 +117,36 @@ func TestAtem(t *testing.T) {
 	c.call("PUT", base+"/mix-rate", map[string]any{"frames": 0}, 422, nil)
 	c.call("PUT", base+"/mix-rate", map[string]any{"frames": 300}, 422, nil)
 	c.call("PUT", base+"/mix-rate", map[string]any{"frames": 5}, 200, &st)
+	if st.MixFrames != 5 || st.MixRate != 5 {
+		t.Fatalf("saved mix frames %d, want 5", st.MixFrames)
+	}
+	var got api.AtemSwitcher
+	c.call("GET", base, nil, 200, &got)
+	if got.MixFrames != 5 {
+		t.Fatalf("switcher mix frames %d, want 5", got.MixFrames)
+	}
+	// A switcher camops isn't connected to saves the length for later.
+	var off api.AtemSwitcher
+	c.call("POST", "/atem/switchers", map[string]any{"name": "Off", "host": "127.0.0.1", "port": 1}, 201, &off)
+	if off.MixFrames != 25 {
+		t.Fatalf("new switcher mix frames %d, want 25", off.MixFrames)
+	}
+	c.call("PUT", fmt.Sprintf("/atem/switchers/%d/mix-rate", off.ID), map[string]any{"frames": 60}, 200, &st)
+	if st.Connected || st.MixFrames != 60 {
+		t.Fatalf("offline mix frames: %+v", st)
+	}
+	c.call("PUT", "/atem/switchers/999/mix-rate", map[string]any{"frames": 60}, 404, nil)
+	c.call("DELETE", fmt.Sprintf("/atem/switchers/%d", off.ID), nil, 204, nil)
+
+	// Auto sets the saved length back if the switcher's has changed.
+	emu.PressRate(40)
+	c.atemState(main.ID, func(s api.AtemState) bool { return s.MixRate == 40 })
 	c.call("POST", base+"/auto", nil, 200, &st)
 	if !st.InTransition && *st.Program != 1 {
 		t.Fatalf("auto did not start: %+v", st)
+	}
+	if st.MixRate != 5 {
+		t.Fatalf("auto kept mix rate %d, want the saved 5", st.MixRate)
 	}
 	c.atemState(main.ID, func(s api.AtemState) bool {
 		return s.Connected && *s.Program == 1 && *s.Preview == 2 && !s.InTransition

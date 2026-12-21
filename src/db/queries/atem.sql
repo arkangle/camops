@@ -27,3 +27,6 @@ WHERE switcher_id = $1 AND (input = $2 OR camera_id = sqlc.narg(camera_id));
 
 -- name: SetAtemSwitcherInput :exec
 INSERT INTO atem_switcher_inputs (switcher_id, input, camera_id) VALUES ($1, $2, $3);
+
+-- name: SetAtemSwitcherMixFrames :one
+UPDATE atem_switchers SET mix_frames = $2, updated_at = now() WHERE id = $1 RETURNING *;

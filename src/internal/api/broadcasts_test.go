@@ -182,6 +182,7 @@ func TestBroadcastCameraKeys(t *testing.T) {
 		{"a": "X", "b": "x"}, // same key, any case
 		{"a": "f"},           // focus
 		{"a": "c"},           // switcher cut
+		{"a": "p"},           // switcher preview
 		{"a": "-"},           // zoom
 		{"a": " "},           // space
 		{"a": "ab"},          // two characters

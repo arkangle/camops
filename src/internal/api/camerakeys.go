@@ -16,6 +16,7 @@ import (
 var reservedCameraKeys = map[string]string{
 	"-": "zoom", "=": "zoom", "+": "zoom", "_": "zoom",
 	"f": "focus", "c": "the switcher's Cut", "a": "the switcher's Auto",
+	"p": "the switcher's Preview",
 }
 
 var functionKey = regexp.MustCompile(`^[Ff]([1-9]|1[0-2])$`)

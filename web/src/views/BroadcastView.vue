@@ -117,6 +117,7 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
             :cameras="data.cameras"
             :switcher-id="data.atem_switcher.id"
             :switcher-name="data.atem_switcher.name"
+            :active="active"
           />
           <ShotButtons :broadcast="data" />
 

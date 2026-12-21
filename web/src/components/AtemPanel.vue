@@ -17,24 +17,47 @@ import { useAtem, useAtemCommand } from '@/lib/useAtem'
 import { ignored } from '@/lib/usePtzKeys'
 import type { AtemInput, Camera } from '@/types'
 
-const props = defineProps<{ cameras: Camera[]; switcherId: number; switcherName: string }>()
+// active: the slug of the broadcast's active camera, which p puts on preview.
+const props = defineProps<{ cameras: Camera[]; switcherId: number; switcherName: string; active: string }>()
 
 const atem = useAtem(() => props.switcherId)
 const cmd = useAtemCommand(() => props.switcherId)
 const d = computed(() => atem.data.value)
 
-// c cuts, a runs Auto (C / A too, for Shift or Caps Lock). Same rules as the
-// camera keys: not while typing, nor with Ctrl, Alt or Meta.
+// A note for p when the active camera isn't on any input; it clears when the
+// active camera changes or a command goes through.
+const note = ref('')
+watch(
+  () => props.active,
+  () => (note.value = ''),
+)
+function previewActive() {
+  const state = d.value!
+  const input = state.inputs.find((i) => i.camera && i.camera === props.active)
+  if (!input) {
+    const cam = props.cameras.find((c) => c.slug === props.active)
+    note.value = `${cam?.name ?? 'The active camera'} isn't on a switcher input.`
+    return
+  }
+  note.value = ''
+  if (input.number !== state.preview) cmd.run((id) => atemPreview(id, input.number))
+}
+
+// c cuts, a runs Auto, p puts the active camera on preview (upper case too, for
+// Shift or Caps Lock). Same rules as the camera keys: not while typing, nor with
+// Ctrl, Alt or Meta.
 useEventListener(
   window,
   'keydown',
   (e: KeyboardEvent) => {
     const key = e.key.toLowerCase()
-    if (key !== 'c' && key !== 'a') return
+    if (key !== 'c' && key !== 'a' && key !== 'p') return
     if (e.ctrlKey || e.metaKey || e.altKey || ignored(e)) return
     e.preventDefault()
     e.stopPropagation()
     if (e.repeat || !d.value?.connected || cmd.busy.value) return
+    if (key === 'p') return previewActive()
+    note.value = ''
     if (key === 'c') cmd.run(atemCut)
     else if (!d.value.in_transition) cmd.run(atemAuto)
   },
@@ -73,6 +96,12 @@ const rateSeconds = computed(() => {
   return fps ? `${+(rateFrames.value / fps).toFixed(2)}s` : ''
 })
 const saveRate = () => rateValid.value && cmd.run((id) => atemMixRate(id, rateFrames.value))
+
+// A button click clears the p note too.
+const run = (fn: Parameters<typeof cmd.run>[0]) => {
+  note.value = ''
+  return cmd.run(fn)
+}
 
 const solidProgram =
   'border-destructive bg-destructive text-white hover:bg-destructive hover:text-white dark:border-destructive dark:bg-destructive dark:hover:bg-destructive'
@@ -125,7 +154,7 @@ const solidPreview =
             :class="i.number === d.program && solidProgram"
             :disabled="cmd.busy.value"
             :title="`${i.number}: ${i.name} — take live now`"
-            @click="cmd.run((id) => atemProgram(id, i.number))"
+            @click="run((id) => atemProgram(id, i.number))"
           >
             {{ label(i) }}
           </Button>
@@ -139,16 +168,16 @@ const solidPreview =
             variant="outline"
             :class="i.number === d.preview && solidPreview"
             :disabled="cmd.busy.value"
-            :title="`${i.number}: ${i.name} — put on preview`"
-            @click="cmd.run((id) => atemPreview(id, i.number))"
+            :title="`${i.number}: ${i.name} — put on preview (p for the active camera)`"
+            @click="run((id) => atemPreview(id, i.number))"
           >
             {{ label(i) }}
           </Button>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <Button variant="outline" :disabled="cmd.busy.value" title="Key: c" @click="cmd.run(atemCut)">Cut</Button>
-        <Button variant="outline" :disabled="cmd.busy.value || d.in_transition" title="Key: a" @click="cmd.run(atemAuto)">
+        <Button variant="outline" :disabled="cmd.busy.value" title="Key: c" @click="run(atemCut)">Cut</Button>
+        <Button variant="outline" :disabled="cmd.busy.value || d.in_transition" title="Key: a" @click="run(atemAuto)">
           Auto
         </Button>
         <span v-if="d.in_transition" class="h-1.5 w-32 overflow-hidden rounded-full bg-muted">
@@ -180,6 +209,7 @@ const solidPreview =
           </Button>
         </form>
       </div>
+      <p v-if="note" class="error text-xs">{{ note }}</p>
     </template>
 
     <div v-if="cmd.error.value" class="flex items-start gap-2 rounded-md border border-destructive/40 px-3 py-2 text-sm">

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
+import { useIntervalFn } from '@vueuse/core'
 import { Plus } from '@lucide/vue'
 import { confirm, errorMessage } from '@arkangle/govue-web'
 import { Card } from '@arkangle/govue-web/ui/card'
@@ -14,7 +15,8 @@ import { cameraApi, deleteButton, orderButtons, recallButton, storeButton } from
 import { presetsKey, useLiveRefresh } from '@/lib/useCommand'
 import { ptzfParts } from '@/lib/statusParts'
 import { useLongPress } from '@/lib/useLongPress'
-import { confirmChanges, fullPresets, includePresets } from '@/lib/confirmSetting'
+import { useAtem } from '@/lib/useAtem'
+import { confirmChanges, fullPresets, includePresets, protectLive } from '@/lib/confirmSetting'
 import type { LastAction } from '@/lib/buttonStyles'
 import type { Broadcast, BroadcastButton, ButtonRun } from '@/types'
 
@@ -65,7 +67,10 @@ function selectKey(group: string, key: string, cams: Set<string>, action: LastAc
     // Moving one camera breaks the current scene if it uses that camera.
     const sc = selected[SCENE]
     const scene = sc && props.broadcast.buttons.find((b) => keyOf(b) === sc.key)
-    if (scene?.shots.some((s) => cams.has(s.camera))) delete selected[SCENE]
+    if (scene?.shots.some((s) => cams.has(s.camera))) {
+      dropKey(sc.key) // a broken scene's live camera no longer waits for it
+      delete selected[SCENE]
+    }
   }
   selected[group] = { key, action }
 }
@@ -86,17 +91,100 @@ function afterRun(bt: BroadcastButton, run: ButtonRun | undefined) {
   }
 }
 
-async function recall(bt: BroadcastButton) {
-  select(bt, 'recall')
+// ---- Protect?: presses on the live camera wait until it's off program ----
+
+// The broadcast's switcher, for which camera is live.
+const atem = useAtem(() => props.broadcast.atem_switcher?.id ?? 0)
+const guarding = computed(() => protectLive.value && !!atem.data.value?.connected)
+function isLive(slug: string) {
+  const d = atem.data.value
+  if (!d?.connected) return false
+  const input = d.inputs.find((i) => i.camera === slug)
+  return !!input && input.number === d.program
+}
+
+// At most one waiting press per camera, by camera slug: the button's key and
+// group, and what to run once the camera is off program.
+type Waiting = { key: string; group: string; run: () => Promise<void> }
+const pending = reactive<Record<string, Waiting>>({})
+const waiting = computed(() => Object.keys(pending).length > 0)
+
+// Drops every waiting press of button key, and its yellow/orange selection.
+function dropKey(key: string) {
+  for (const [cam, w] of Object.entries(pending)) {
+    if (w.key !== key) continue
+    delete pending[cam]
+    const s = selected[w.group]
+    if (s?.key === key && (s.action === 'pending' || s.action === 'partial')) delete selected[w.group]
+  }
+}
+// Drops the waiting press on a camera (and the rest of its button's).
+function dropCamera(cam: string) {
+  const w = pending[cam]
+  if (w) dropKey(w.key)
+}
+
+// Runs presses whose camera has come off program. Waits out transitions, and
+// keeps them while the switcher is offline rather than guessing.
+watch(
+  () => atem.data.value,
+  (d) => {
+    if (!d?.connected || d.in_transition) return
+    for (const [cam, w] of Object.entries(pending)) {
+      if (isLive(cam)) continue
+      delete pending[cam]
+      void w.run().then(() => {
+        // Green once nothing of the button still waits.
+        const s = selected[w.group]
+        if (s?.key === w.key && !Object.values(pending).some((x) => x.key === w.key)) s.action = 'recall'
+      })
+    }
+  },
+)
+// Unticking Protect? drops waiting presses without running them.
+watch(protectLive, (on) => {
+  if (!on) for (const cam of Object.keys(pending)) dropCamera(cam)
+})
+// Watch the switcher closely while something waits, whatever its poll rate.
+useIntervalFn(
+  () => {
+    if (waiting.value) atem.refetch()
+  },
+  500,
+)
+
+async function runRecall(bt: BroadcastButton, cameras?: string[]) {
   busy.value = keyOf(bt)
   error.value = null
   try {
-    afterRun(bt, await recallButton(props.broadcast.id, bt.id))
+    afterRun(bt, await recallButton(props.broadcast.id, bt.id, cameras))
   } catch (err) {
     error.value = err
   } finally {
     busy.value = null
   }
+}
+
+async function recall(bt: BroadcastButton) {
+  const key = keyOf(bt)
+  const cams = bt.shots.map((s) => s.camera)
+  const live = guarding.value ? cams.filter(isLive) : []
+  // Clicking a waiting button again cancels it.
+  if (live.length && live.every((c) => pending[c]?.key === key)) {
+    dropKey(key)
+    return
+  }
+  for (const c of cams) dropCamera(c)
+  if (!live.length) {
+    select(bt, 'recall')
+    return runRecall(bt)
+  }
+  for (const c of live) pending[c] = { key, group: groupOf(bt), run: () => runRecall(bt, [c]) }
+  const now = cams.filter((c) => !live.includes(c))
+  // A scene moves its other cameras now and waits (orange) on the live one;
+  // a column button just waits (yellow).
+  select(bt, now.length ? 'partial' : 'pending')
+  if (now.length) await runRecall(bt, now)
 }
 
 async function store(bt: BroadcastButton) {
@@ -132,7 +220,21 @@ const handlers = (bt: BroadcastButton) => press.bind(keyOf(bt), { short: () => r
 // ---- a column's "Preset #N" buttons (the Presets? checkbox) ----
 
 async function presetOp(slug: string, n: number, action: 'recall' | 'store') {
+  if (action === 'recall') {
+    const key = presetKey(slug, n)
+    if (pending[slug]?.key === key) return dropKey(key) // clicked again: cancel
+    dropCamera(slug)
+    if (guarding.value && isLive(slug)) {
+      pending[slug] = { key, group: slug, run: () => runPreset(slug, n, 'recall') }
+      selectKey(slug, key, new Set([slug]), 'pending')
+      return
+    }
+  }
   selectKey(slug, presetKey(slug, n), new Set([slug]), action)
+  await runPreset(slug, n, action)
+}
+
+async function runPreset(slug: string, n: number, action: 'recall' | 'store') {
   busy.value = presetKey(slug, n)
   error.value = null
   failures.value = []
@@ -184,6 +286,7 @@ async function remove(bt: BroadcastButton) {
   if (!ok) return
   try {
     await deleteButton(props.broadcast.id, bt.id)
+    dropKey(keyOf(bt))
     for (const [k, v] of Object.entries(selected)) if (v.key === keyOf(bt)) delete selected[k]
     queryClient.invalidateQueries({ queryKey: broadcastKey.value })
   } catch (err) {
@@ -224,6 +327,14 @@ async function move(group: BroadcastButton[], i: number, by: number) {
       <label v-if="includePresets" class="flex items-center gap-1.5 text-sm">
         <Checkbox v-model="fullPresets" />
         Full?
+      </label>
+      <label
+        v-if="broadcast.atem_switcher"
+        class="flex items-center gap-1.5 text-sm"
+        title="Presses on the live camera wait until the switcher takes it off program"
+      >
+        <Checkbox v-model="protectLive" />
+        Protect?
       </label>
       <Button size="sm" :variant="editing ? 'default' : 'outline'" @click="editing = !editing">
         {{ editing ? 'Done' : 'Edit Buttons' }}
@@ -312,6 +423,10 @@ async function move(group: BroadcastButton[], i: number, by: number) {
 
     <p v-if="!editing && broadcast.buttons.length" class="muted text-xs">
       Click to recall; hold 2s to store where the cameras are now.
+      <template v-if="protectLive && broadcast.atem_switcher">
+        Protect?: presses on the live camera wait (yellow; orange for a scene) until it's off program; click again to
+        cancel.
+      </template>
     </p>
     <p v-if="error" class="error text-sm">{{ errorMessage(error, 'Request failed.') }}</p>
     <ul v-if="failures.length" class="error text-sm">

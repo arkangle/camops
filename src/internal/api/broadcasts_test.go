@@ -112,6 +112,23 @@ func TestBroadcasts(t *testing.T) {
 		t.Errorf("b after recall: %+v", pt)
 	}
 
+	// Recall only some cameras: b alone moves back.
+	c.call("POST", "/cameras/a/pantilt/home", nil, 204, nil)
+	c.call("POST", "/cameras/b/pantilt/home", nil, 204, nil)
+	c.call("POST", "/broadcasts/"+id+"/buttons/"+bid+"/recall?camera=b", nil, 200, &run)
+	if len(run.Results) != 1 || run.Results[0].Camera != "b" || run.Results[0].Error != "" {
+		t.Fatalf("recall b only: %+v", run.Results)
+	}
+	c.call("GET", "/cameras/a/pantilt", nil, 200, &pt)
+	if pt.Pan != 0 || pt.Tilt != 0 {
+		t.Errorf("a moved on a b-only recall: %+v", pt)
+	}
+	c.call("GET", "/cameras/b/pantilt", nil, 200, &pt)
+	if pt.Pan != 700 || pt.Tilt != -40 {
+		t.Errorf("b after b-only recall: %+v", pt)
+	}
+	c.call("POST", "/broadcasts/"+id+"/buttons/"+bid+"/recall?camera=zz", nil, 422, nil)
+
 	// Reorder, rename, then drop camera b: its shot goes.
 	var bt2 api.Button
 	c.call("POST", "/broadcasts/"+id+"/buttons", map[string]any{"name": "Close", "shots": []map[string]any{{"camera": "a", "preset": 1}}}, 201, &bt2)

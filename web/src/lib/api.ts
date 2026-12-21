@@ -155,7 +155,12 @@ export const updateButton = (id: number, bid: number, body: ButtonBody) =>
 export const deleteButton = (id: number, bid: number) => del(`/broadcasts/${id}/buttons/${bid}`)
 export const orderButtons = (id: number, ids: number[]) =>
   request<Broadcast>(`/broadcasts/${id}/buttons/order`, { method: 'PUT', body: { ids } })
-export const recallButton = (id: number, bid: number) => post<ButtonRun>(`/broadcasts/${id}/buttons/${bid}/recall`)
+/** Recalls a button; with cameras, only those cameras' shots. */
+export const recallButton = (id: number, bid: number, cameras?: string[]) =>
+  post<ButtonRun>(
+    `/broadcasts/${id}/buttons/${bid}/recall` +
+      (cameras?.length ? '?' + cameras.map((c) => `camera=${encodeURIComponent(c)}`).join('&') : ''),
+  )
 export const storeButton = (id: number, bid: number) => post<ButtonRun>(`/broadcasts/${id}/buttons/${bid}/store`)
 
 // ---- ATEM switcher ---------------------------------------------------------------

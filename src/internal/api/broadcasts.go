@@ -635,13 +635,30 @@ func (s *Server) registerBroadcasts(api huma.API) {
 		})
 
 	huma.Register(api, reg("recall-button", http.MethodPost, "/{id}/buttons/{bid}/recall", "Recall a button",
-		"Moves every camera in the button's shots at once. Answers 200 with each camera's outcome, even if some fail.", nf),
-		func(ctx context.Context, in *ButtonInput) (*struct{ Body ButtonRun }, error) {
+		"Moves every camera in the button's shots at once, or with camera, only those cameras. "+
+			"Answers 200 with each moved camera's outcome, even if some fail.", nf, http.StatusUnprocessableEntity),
+		func(ctx context.Context, in *struct {
+			ButtonInput
+			Camera []string `query:"camera" doc:"Only recall these cameras' shots (repeat for several)"`
+		}) (*struct{ Body ButtonRun }, error) {
 			bt, err := s.loadButton(ctx, in.ID, in.BID)
 			if err != nil {
 				return nil, err
 			}
-			res := s.eachShot(ctx, bt.Shots, func(cam db.Camera, sh Shot) error { return s.recallShot(ctx, cam, sh) })
+			shots := bt.Shots
+			if len(in.Camera) > 0 {
+				shots = nil
+				for _, slug := range in.Camera {
+					i := slices.IndexFunc(bt.Shots, func(sh Shot) bool { return sh.Camera == slug })
+					if i < 0 {
+						return nil, huma.Error422UnprocessableEntity("button " + bt.Name + " doesn't move camera " + slug)
+					}
+					if !slices.ContainsFunc(shots, func(sh Shot) bool { return sh.Camera == slug }) {
+						shots = append(shots, bt.Shots[i])
+					}
+				}
+			}
+			res := s.eachShot(ctx, shots, func(cam db.Camera, sh Shot) error { return s.recallShot(ctx, cam, sh) })
 			return &struct{ Body ButtonRun }{ButtonRun{Button: bt, Results: res}}, nil
 		})
 

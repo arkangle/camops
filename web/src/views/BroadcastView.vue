@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { useEventListener } from '@vueuse/core'
+import { useDocumentVisibility, useEventListener } from '@vueuse/core'
 import { ChevronDown, ChevronUp, RefreshCw } from '@lucide/vue'
 import PageHeader from '@arkangle/govue-web/components/PageHeader.vue'
 import QueryState from '@arkangle/govue-web/components/QueryState.vue'
@@ -15,9 +15,10 @@ import CameraTile from '@/components/CameraTile.vue'
 import { normalizeKey } from '@/lib/cameraKeys'
 import PanTiltPanel from '@/components/PanTiltPanel.vue'
 import ZoomFocusPanel from '@/components/ZoomFocusPanel.vue'
+import ImagePanel from '@/components/ImagePanel.vue'
 import ShotButtons from '@/components/ShotButtons.vue'
 import { cameraApi, getBroadcast } from '@/lib/api'
-import { presetsKey, useCommand } from '@/lib/useCommand'
+import { presetsKey, statusKey, useCommand } from '@/lib/useCommand'
 import { usePtzf } from '@/lib/usePtzf'
 import { ignored, usePtzKeys } from '@/lib/usePtzKeys'
 import { statusRate } from '@/lib/statusRate'
@@ -59,6 +60,15 @@ usePtzKeys(active, api, cmd)
 // start hidden.
 const showControls = ref(false)
 const status = usePtzf(computed(() => (showControls.value ? active.value : '')))
+// The image controls need the full status (mirror, flip…): read for the
+// active camera only, while controls are shown, at the cameras' rate.
+const visible = useDocumentVisibility()
+const imageStatus = useQuery({
+  queryKey: computed(() => statusKey(active.value)),
+  queryFn: () => api.value.status(),
+  enabled: computed(() => showControls.value && !!active.value),
+  refetchInterval: computed(() => (visible.value === 'visible' && statusRate.value > 0 ? statusRate.value : false)),
+})
 
 // Each camera's key (set on the Edit Broadcast page) selects it, unless
 // typing, in a dialog, or with Ctrl, Alt or Meta. A matched key's browser
@@ -163,12 +173,13 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
               </button>
             </div>
             <!-- Keyed by camera: switching unmounts the panels, which stops any held move on the old camera. -->
-            <!-- Wide screens: Pan/Tilt on the left; Zoom above Focus on the right. -->
+            <!-- Wide screens: Pan/Tilt, Zoom and Focus on the left; the image controls on the right. -->
             <div v-if="active" :key="active" class="grid items-start gap-4 lg:grid-cols-2">
-              <PanTiltPanel :api="api" :cmd="cmd" :status="status.data.value" />
               <div class="flex flex-col gap-4">
+                <PanTiltPanel :api="api" :cmd="cmd" :status="status.data.value" />
                 <ZoomFocusPanel :api="api" :cmd="cmd" :status="status.data.value" />
               </div>
+              <ImagePanel :api="api" :cmd="cmd" :status="imageStatus.data.value" stacked />
             </div>
           </div>
           </template>

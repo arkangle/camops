@@ -10,7 +10,8 @@ import type { CameraApi } from '@/lib/api'
 import type { Command } from '@/lib/useCommand'
 import { aeModes, settingNames, wbModes, type AEMode, type SettingName, type Status, type WBMode } from '@/types'
 
-const props = defineProps<{ api: CameraApi; cmd: Command; status?: Status }>()
+// stacked: one column of cards, for a narrow space (the broadcast's right column).
+const props = defineProps<{ api: CameraApi; cmd: Command; status?: Status; stacked?: boolean }>()
 
 const onOff = (b: boolean) => (b ? 'on' : 'off')
 
@@ -71,7 +72,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="grid gap-4 md:grid-cols-2">
+  <div class="grid gap-4" :class="!stacked && 'md:grid-cols-2'">
     <Card>
       <h3 class="text-sm font-semibold">Exposure</h3>
       <label class="flex items-center gap-3 text-sm">
@@ -129,7 +130,7 @@ onMounted(() => {
       </label>
     </Card>
 
-    <Card class="md:col-span-2">
+    <Card :class="!stacked && 'md:col-span-2'">
       <div class="flex items-center">
         <h3 class="text-sm font-semibold">Settings</h3>
         <Button size="sm" variant="ghost" class="ml-auto" @click="readAll">Re-read</Button>

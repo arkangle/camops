@@ -16,13 +16,13 @@ const cameraRows: Row[] = [
   { keys: ['←', '→', '↑', '↓'], action: 'Pan and tilt', note: 'Hold to move, release to stop.' },
   {
     keys: ['-', '_'],
-    action: 'Down: zoom out, focus near, iris close, shutter slower, gain down, bright down',
-    note: 'Drives what the "-/+ keys" dropdown picks (Zoom by default). Zoom and Focus: hold to move, release to stop. Iris, Shutter, Gain and Bright: one step per press; holding repeats.',
+    action: 'Down: zoom out, focus near, iris close, shutter slower, gain, bright, exp comp, R or B gain down',
+    note: 'Drives what the "-/+ keys" dropdown picks (Zoom by default). Zoom and Focus: hold to move, release to stop. The others (Iris, Shutter, Gain, Bright, Exp Comp, R Gain, B Gain): one step per press; holding repeats.',
   },
   {
     keys: ['=', '+'],
-    action: 'Up: zoom in, focus far, iris open, shutter faster, gain up, bright up',
-    note: 'As for -. Focus needs manual focus (f); Iris needs Manual or Iris Priority exposure and Shutter needs Manual or Shutter Priority, Gain needs Manual and Bright needs Bright exposure (e), or the camera refuses the step.',
+    action: 'Up: zoom in, focus far, iris open, shutter faster, gain, bright, exp comp, R or B gain up',
+    note: 'As for -. Focus needs manual focus (f); Iris needs Manual or Iris Priority exposure and Shutter needs Manual or Shutter Priority, Gain needs Manual and Bright needs Bright exposure, Exp Comp needs any exposure mode but Manual (e); R Gain and B Gain need Manual white balance (w). Otherwise the camera refuses the step. Exp Comp only takes effect with exposure compensation on.',
   },
   { keys: ['f'], action: 'Toggle focus auto / manual', note: 'Lower case only: not with Shift or Caps Lock. Going to manual holds focus where autofocus left it.' },
   {

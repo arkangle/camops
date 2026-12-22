@@ -10,7 +10,7 @@ const label = '-/+ keys'
   <label class="flex shrink-0 items-center gap-2 text-sm font-medium">
     {{ label }}
     <!-- NativeSelect fills its parent's width, so the wrapper sets it. -->
-    <div class="w-24">
+    <div class="w-28">
       <NativeSelect v-model="plusMinusTarget" class="h-8 text-xs" title="What the - and + keys drive">
         <option v-for="t in plusMinusTargets" :key="t.value" :value="t.value">{{ t.label }}</option>
       </NativeSelect>

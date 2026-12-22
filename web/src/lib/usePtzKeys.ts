@@ -29,7 +29,7 @@ export const ignored = (e: KeyboardEvent) =>
 /**
  * Keyboard control for a page's camera: hold an arrow key to pan/tilt; release
  * to stop. = (or +) and - (or _) drive what plusMinusTarget picks: hold to zoom
- * or focus (in/far, out/near), or press to step iris, shutter, gain or bright up/down
+ * or focus (in/far, out/near), or press to step a setting (iris, shutter, gain, bright, expcomp, rgain, bgain) up/down
  * (holding repeats the step). One move at a time.
  * f toggles focus between auto and manual (manual holds focus where it is);
  * e and w step through the exposure and white balance modes.

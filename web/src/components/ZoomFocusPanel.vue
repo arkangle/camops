@@ -13,7 +13,9 @@ import { focusAuto, focusManual } from '@/lib/focusMode'
 import { FOCUS_MAX, ZOOM_MAX, type Status } from '@/types'
 
 // only: show just the Zoom or just the Focus card (both by default).
-const props = defineProps<{ api: CameraApi; cmd: Command; status?: Status; only?: 'zoom' | 'focus' }>()
+// only: show just the Zoom or just the Focus card (both by default).
+// locked: Protect? on the live camera; every control but Use Current is disabled.
+const props = defineProps<{ api: CameraApi; cmd: Command; status?: Status; only?: 'zoom' | 'focus'; locked?: boolean }>()
 
 // ---- zoom
 const zoomHold = useHold(() => props.cmd.run(() => props.api.zoomStop(), { refresh: ['zoom'] }))
@@ -38,6 +40,15 @@ function setZoom() {
 // ---- focus
 const manual = computed(() => props.status?.focus_mode === 'manual')
 const focusHold = useHold(() => props.cmd.run(() => props.api.focusStop(), { refresh: ['focus'] }))
+// A disabled button gets no pointer-up: stop held moves when locked.
+watch(
+  () => props.locked,
+  (l) => {
+    if (!l) return
+    zoomHold.release()
+    focusHold.release()
+  },
+)
 const focus = (d: 'near' | 'far') => () =>
   props.cmd.run(() => props.api.focusDrive(d, focusSpeed.value), { refresh: false })
 
@@ -110,6 +121,7 @@ async function useCurrentFocus() {
 <template>
   <Card v-if="only !== 'focus'">
     <h3 class="text-sm font-semibold">Zoom</h3>
+    <fieldset :disabled="locked" class="contents">
     <div class="flex flex-wrap items-center gap-3">
       <HoldButton label="Zoom Out (Wide)" class="size-12" v-bind="zoomHold.handlers(zoom('wide'))">
         <ZoomOut class="size-5" />
@@ -133,12 +145,13 @@ async function useCurrentFocus() {
         @change="setZoom"
       />
     </label>
+    </fieldset>
   </Card>
 
   <Card v-if="only !== 'zoom'">
     <div class="flex items-center gap-3">
       <h3 class="text-sm font-semibold">Focus</h3>
-      <div class="ml-auto flex gap-1">
+      <fieldset :disabled="locked" class="ml-auto flex gap-1">
         <Button
           size="sm"
           :variant="status?.focus_mode === 'auto' ? 'default' : 'outline'"
@@ -155,8 +168,9 @@ async function useCurrentFocus() {
         >
           Manual
         </Button>
-      </div>
+      </fieldset>
     </div>
+    <fieldset :disabled="locked" class="contents">
     <div class="flex flex-wrap items-center gap-3">
       <HoldButton label="Focus Near" :disabled="!manual" class="size-12" v-bind="focusHold.handlers(focus('near'))">
         <Flower class="size-5" />
@@ -181,7 +195,9 @@ async function useCurrentFocus() {
         @change="slideFocus"
       />
     </label>
+    </fieldset>
     <div class="flex flex-wrap items-center gap-2">
+      <fieldset :disabled="locked" class="contents">
       <form class="flex items-center gap-2" @submit.prevent="setFocus">
         <Input v-model="focusTarget" type="number" min="0" max="65535" class="w-28" aria-label="Focus Position" />
         <Button type="submit" variant="outline" size="sm" :disabled="!manual">Set Position</Button>
@@ -190,6 +206,7 @@ async function useCurrentFocus() {
       <Button variant="outline" size="sm" :disabled="!manual" @click="cmd.run(() => api.focusInfinity(), { refresh: ['focus'] })">
         Infinity
       </Button>
+      </fieldset>
       <Button
         type="button"
         variant="ghost"

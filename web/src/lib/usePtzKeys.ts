@@ -34,7 +34,13 @@ export const ignored = (e: KeyboardEvent) =>
  * browser (Ctrl+- still zooms the page). If slug changes while a key is held,
  * the move stops on the camera it started on.
  */
-export function usePtzKeys(slug: Ref<string>, api: Ref<CameraApi>, cmd: Command) {
+export function usePtzKeys(
+  slug: Ref<string>,
+  api: Ref<CameraApi>,
+  cmd: Command,
+  /** When true (Protect? on the live camera), the keys are swallowed and nothing is sent. */
+  blocked: () => boolean = () => false,
+) {
   // Each press queues the stop for its own camera and kind; useHold calls
   // stop once per press, in order, so a new press can't steal an old stop.
   const stops: (() => Promise<unknown>)[] = []
@@ -59,7 +65,7 @@ export function usePtzKeys(slug: Ref<string>, api: Ref<CameraApi>, cmd: Command)
       if ((!pan && !zoom && !modeKey) || e.ctrlKey || e.metaKey || e.altKey || ignored(e)) return
       e.preventDefault()
       e.stopPropagation() // e.g. a focused tab would move to the next tab
-      if (e.repeat) return
+      if (e.repeat || blocked()) return
       if (modeKey) {
         // One command per press; not while a move is held.
         if (hold.isActive() || !slug.value) return
@@ -88,6 +94,13 @@ export function usePtzKeys(slug: Ref<string>, api: Ref<CameraApi>, cmd: Command)
     }
   })
 
-  // Switching camera stops a held move (on the camera it was moving).
+  // Switching camera stops a held move (on the camera it was moving), and so
+  // does the camera becoming protected mid-move.
   watch(slug, () => hold.release())
+  watch(blocked, (b) => {
+    if (b) {
+      heldKey = ''
+      hold.release()
+    }
+  })
 }

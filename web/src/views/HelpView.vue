@@ -123,6 +123,12 @@ const broadcasts = computed(() =>
       <p class="muted text-xs">
         Keys are ignored while typing in a field, in a dialog, or with Ctrl, Alt or Meta held.
       </p>
+      <p class="muted text-xs">
+        With <span class="font-medium text-foreground">Protect?</span> ticked (Buttons card), while the active camera
+        is live on the switcher, the camera keys (arrows, zoom, f, e, w) do nothing and its controls are disabled; a
+        move already running stops. Camera select keys and c, a, p still work. Button presses on the live camera wait
+        until it's off program.
+      </p>
     </Card>
 
     <Card>

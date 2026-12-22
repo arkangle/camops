@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { useDocumentVisibility, useEventListener } from '@vueuse/core'
+import { useDocumentVisibility, useEventListener, useIntervalFn } from '@vueuse/core'
 import { ChevronDown, ChevronUp, RefreshCw } from '@lucide/vue'
 import PageHeader from '@arkangle/govue-web/components/PageHeader.vue'
 import QueryState from '@arkangle/govue-web/components/QueryState.vue'
@@ -23,6 +23,7 @@ import { usePtzf } from '@/lib/usePtzf'
 import { ignored, usePtzKeys } from '@/lib/usePtzKeys'
 import { statusRate } from '@/lib/statusRate'
 import { provideSwitcher } from '@/lib/useAtem'
+import { useLiveGuard } from '@/lib/useLiveGuard'
 
 const props = defineProps<{ id: number }>()
 const route = useRoute()
@@ -35,7 +36,8 @@ const broadcast = useQuery({
 })
 const cameras = computed(() => broadcast.data.value?.cameras ?? [])
 // Tally badges on this page follow the broadcast's switcher, if it has one.
-provideSwitcher(computed(() => broadcast.data.value?.atem_switcher?.id ?? 0))
+const switcherId = computed(() => broadcast.data.value?.atem_switcher?.id ?? 0)
+provideSwitcher(switcherId)
 
 // The camera the shared controls drive. Kept locally (so a switch takes effect
 // at once) and mirrored to ?cam= so a reload keeps it.
@@ -54,8 +56,18 @@ watch(active, (slug) => {
 const activeCamera = computed(() => cameras.value.find((c) => c.slug === active.value))
 const api = computed(() => cameraApi(active.value))
 const cmd = useCommand(active, api)
+
+// Protect? with the active camera live: no moves or setting changes on it.
+const guard = useLiveGuard(switcherId)
+const protectedNow = computed(() => guard.guarding.value && !!active.value && guard.isLive(active.value))
+// Watch program closely while protecting, whatever the switcher's poll rate,
+// so the lock follows a cut made on the switcher itself within a second.
+useIntervalFn(() => {
+  if (guard.guarding.value) guard.atem.refetch()
+}, 1000)
+
 // Arrows pan/tilt and -/= zoom the active camera, shown controls or not.
-usePtzKeys(active, api, cmd)
+usePtzKeys(active, api, cmd, () => protectedNow.value)
 // The camera tiles are always shown (and poll); the active camera's controls
 // start hidden.
 const showControls = ref(false)
@@ -155,6 +167,15 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
             </Button>
           </div>
 
+          <p
+            v-if="protectedNow"
+            class="-mt-2 rounded-md border border-warning bg-warning/15 px-3 py-2 text-sm"
+            role="status"
+          >
+            <span class="font-medium">{{ activeCamera?.name }}</span> is live: moves and settings are protected. Untick
+            Protect? or cut away to change them.
+          </p>
+
           <template v-if="showControls">
           <div class="flex flex-col gap-3">
             <h2 class="text-base font-semibold">
@@ -176,10 +197,10 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
             <!-- Wide screens: Pan/Tilt, Zoom and Focus on the left; the image controls on the right. -->
             <div v-if="active" :key="active" class="grid items-start gap-4 lg:grid-cols-2">
               <div class="flex flex-col gap-4">
-                <PanTiltPanel :api="api" :cmd="cmd" :status="status.data.value" />
-                <ZoomFocusPanel :api="api" :cmd="cmd" :status="status.data.value" />
+                <PanTiltPanel :api="api" :cmd="cmd" :status="status.data.value" :locked="protectedNow" />
+                <ZoomFocusPanel :api="api" :cmd="cmd" :status="status.data.value" :locked="protectedNow" />
               </div>
-              <ImagePanel :api="api" :cmd="cmd" :status="imageStatus.data.value" stacked />
+              <ImagePanel :api="api" :cmd="cmd" :status="imageStatus.data.value" stacked :locked="protectedNow" />
             </div>
           </div>
           </template>

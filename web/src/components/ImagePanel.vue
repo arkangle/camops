@@ -11,7 +11,8 @@ import type { Command } from '@/lib/useCommand'
 import { aeModes, settingNames, wbModes, type AEMode, type SettingName, type Status, type WBMode } from '@/types'
 
 // stacked: one column of cards, for a narrow space (the broadcast's right column).
-const props = defineProps<{ api: CameraApi; cmd: Command; status?: Status; stacked?: boolean }>()
+// locked: Protect? on the live camera; every control but Re-read is disabled.
+const props = defineProps<{ api: CameraApi; cmd: Command; status?: Status; stacked?: boolean; locked?: boolean }>()
 
 const onOff = (b: boolean) => (b ? 'on' : 'off')
 
@@ -75,6 +76,7 @@ onMounted(() => {
   <div class="grid gap-4" :class="!stacked && 'md:grid-cols-2'">
     <Card>
       <h3 class="text-sm font-semibold">Exposure</h3>
+      <fieldset :disabled="locked" class="contents">
       <label class="flex items-center gap-3 text-sm">
         <span class="w-32 font-medium">Mode</span>
         <NativeSelect
@@ -94,10 +96,12 @@ onMounted(() => {
         <Button size="sm" variant="outline" @click="cmd.run(() => api.setExposureComp('on'), { refresh: false })">On</Button>
         <Button size="sm" variant="outline" @click="cmd.run(() => api.setExposureComp('off'), { refresh: false })">Off</Button>
       </div>
+      </fieldset>
     </Card>
 
     <Card>
       <h3 class="text-sm font-semibold">White Balance &amp; Image</h3>
+      <fieldset :disabled="locked" class="contents">
       <label class="flex items-center gap-3 text-sm">
         <span class="w-32 font-medium">White Balance</span>
         <NativeSelect
@@ -128,6 +132,7 @@ onMounted(() => {
           @update:model-value="(v: boolean) => cmd.run(() => api.setFlip(onOff(v)), { refresh: ['flip'] })"
         />
       </label>
+      </fieldset>
     </Card>
 
     <Card :class="!stacked && 'md:col-span-2'">
@@ -135,7 +140,7 @@ onMounted(() => {
         <h3 class="text-sm font-semibold">Settings</h3>
         <Button size="sm" variant="ghost" class="ml-auto" @click="readAll">Re-read</Button>
       </div>
-      <div class="flex flex-col divide-y text-sm">
+      <fieldset :disabled="locked" class="flex min-w-0 flex-col divide-y text-sm">
         <div v-for="name in settingNames" :key="name" class="flex flex-wrap items-center gap-2 py-2">
           <div class="w-40">
             <div class="font-medium">{{ name }}</div>
@@ -157,7 +162,7 @@ onMounted(() => {
           </Button>
           <span v-if="unread[name]" class="muted basis-full text-xs">{{ unread[name] }}</span>
         </div>
-      </div>
+      </fieldset>
     </Card>
   </div>
 </template>

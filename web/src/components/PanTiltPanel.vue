@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import {
   ArrowDown,
   ArrowDownLeft,
@@ -23,9 +23,15 @@ import type { CameraApi } from '@/lib/api'
 import type { Command } from '@/lib/useCommand'
 import type { Direction, Status } from '@/types'
 
-const props = defineProps<{ api: CameraApi; cmd: Command; status?: Status }>()
+// locked: Protect? on the live camera; every control is disabled.
+const props = defineProps<{ api: CameraApi; cmd: Command; status?: Status; locked?: boolean }>()
 
 const hold = useHold(() => props.cmd.run(() => props.api.panTiltStop(), { refresh: ['pantilt'] }))
+// A disabled button gets no pointer-up: stop a held move when locked.
+watch(
+  () => props.locked,
+  (l) => l && hold.release(),
+)
 const move = (d: Direction) => () =>
   props.cmd.run(() => props.api.panTiltMove(d, panSpeed.value, tiltSpeed.value), { refresh: false })
 
@@ -72,6 +78,7 @@ async function reset() {
 <template>
   <Card>
     <h3 class="text-sm font-semibold">Pan / Tilt</h3>
+    <fieldset :disabled="locked" class="contents">
     <div class="flex flex-wrap items-start gap-6">
       <div class="grid grid-cols-3 gap-2">
         <template v-for="(cell, i) in pad" :key="i">
@@ -107,5 +114,6 @@ async function reset() {
       <Button type="button" variant="ghost" :disabled="status?.pan == null" @click="useCurrent">Use Current</Button>
       <Button type="button" variant="ghost" class="ml-auto" @click="reset">Recalibrate</Button>
     </form>
+    </fieldset>
   </Card>
 </template>

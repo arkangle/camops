@@ -15,7 +15,7 @@ import { cameraApi, deleteButton, orderButtons, recallButton, storeButton } from
 import { presetsKey, useLiveRefresh } from '@/lib/useCommand'
 import { ptzfParts } from '@/lib/statusParts'
 import { useLongPress } from '@/lib/useLongPress'
-import { useAtem } from '@/lib/useAtem'
+import { useLiveGuard } from '@/lib/useLiveGuard'
 import { confirmChanges, fullPresets, includePresets, protectLive } from '@/lib/confirmSetting'
 import type { LastAction } from '@/lib/buttonStyles'
 import type { Broadcast, BroadcastButton, ButtonRun } from '@/types'
@@ -94,14 +94,7 @@ function afterRun(bt: BroadcastButton, run: ButtonRun | undefined) {
 // ---- Protect?: presses on the live camera wait until it's off program ----
 
 // The broadcast's switcher, for which camera is live.
-const atem = useAtem(() => props.broadcast.atem_switcher?.id ?? 0)
-const guarding = computed(() => protectLive.value && !!atem.data.value?.connected)
-function isLive(slug: string) {
-  const d = atem.data.value
-  if (!d?.connected) return false
-  const input = d.inputs.find((i) => i.camera === slug)
-  return !!input && input.number === d.program
-}
+const { atem, guarding, isLive } = useLiveGuard(() => props.broadcast.atem_switcher?.id ?? 0)
 
 // At most one waiting press per camera, by camera slug: the button's key and
 // group, and what to run once the camera is off program.

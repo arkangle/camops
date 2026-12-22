@@ -60,6 +60,12 @@ export interface Status {
 /** Optical tele end of the zoom range (0x4000). */
 export const ZOOM_MAX = 16384
 
+/**
+ * Top of the focus slider (0x4000, infinity on the emulator). Cameras differ;
+ * the slider stretches to fit a position reported above it.
+ */
+export const FOCUS_MAX = 16384
+
 /** A preset camops has recorded as set (stored or successfully recalled here). */
 export interface PresetRecord {
   number: number

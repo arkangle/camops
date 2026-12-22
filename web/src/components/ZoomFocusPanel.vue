@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ZoomIn, ZoomOut } from '@lucide/vue'
+import { Flower, Mountain, ZoomIn, ZoomOut } from '@lucide/vue'
 import { Card } from '@arkangle/govue-web/ui/card'
 import { Button } from '@arkangle/govue-web/ui/button'
 import { Input } from '@arkangle/govue-web/ui/input'
@@ -10,7 +10,7 @@ import { focusSpeed, zoomSpeed } from '@/lib/ptzSpeed'
 import type { CameraApi } from '@/lib/api'
 import type { Command } from '@/lib/useCommand'
 import { focusAuto, focusManual } from '@/lib/focusMode'
-import { ZOOM_MAX, type Status } from '@/types'
+import { FOCUS_MAX, ZOOM_MAX, type Status } from '@/types'
 
 // only: show just the Zoom or just the Focus card (both by default).
 const props = defineProps<{ api: CameraApi; cmd: Command; status?: Status; only?: 'zoom' | 'focus' }>()
@@ -52,6 +52,24 @@ watch(
 function setFocus() {
   const n = Number(focusTarget.value)
   if (Number.isFinite(n)) props.cmd.run(() => props.api.setFocus(n), { refresh: ['focus'] })
+}
+
+// The slider follows the camera until the user grabs it, like zoom's; letting
+// go focuses there and fills the field.
+const focusSlider = ref(0)
+const draggingFocus = ref(false)
+watch(
+  () => props.status?.focus,
+  (f) => {
+    if (f != null && !draggingFocus.value) focusSlider.value = f
+  },
+  { immediate: true },
+)
+const focusMax = computed(() => Math.max(FOCUS_MAX, props.status?.focus ?? 0))
+function slideFocus() {
+  draggingFocus.value = false
+  focusTarget.value = String(focusSlider.value)
+  props.cmd.run(() => props.api.setFocus(focusSlider.value), { refresh: ['focus'] })
 }
 
 // When the camera turns to manual (Manual button, the m key, or anyone else),
@@ -144,9 +162,29 @@ async function useCurrentFocus() {
       </div>
     </div>
     <div class="flex flex-wrap items-center gap-3">
-      <HoldButton label="Near" :disabled="!manual" class="h-10 px-4 text-sm" v-bind="focusHold.handlers(focus('near'))" />
-      <HoldButton label="Far" :disabled="!manual" class="h-10 px-4 text-sm" v-bind="focusHold.handlers(focus('far'))" />
+      <HoldButton label="Focus Near" :disabled="!manual" class="size-12" v-bind="focusHold.handlers(focus('near'))">
+        <Flower class="size-5" />
+      </HoldButton>
+      <HoldButton label="Focus Far" :disabled="!manual" class="size-12" v-bind="focusHold.handlers(focus('far'))">
+        <Mountain class="size-5" />
+      </HoldButton>
     </div>
+    <label class="flex flex-col gap-1 text-sm">
+      <span class="font-medium">
+        Position <span class="num muted">{{ focusSlider }} / {{ focusMax }}</span>
+      </span>
+      <input
+        v-model.number="focusSlider"
+        type="range"
+        min="0"
+        :max="focusMax"
+        step="64"
+        class="accent-primary disabled:opacity-50"
+        :disabled="!manual"
+        @pointerdown="draggingFocus = true"
+        @change="slideFocus"
+      />
+    </label>
     <div class="flex flex-wrap items-center gap-2">
       <form class="flex items-center gap-2" @submit.prevent="setFocus">
         <Input v-model="focusTarget" type="number" min="0" max="65535" class="w-28" aria-label="Focus Position" />
@@ -156,16 +194,16 @@ async function useCurrentFocus() {
       <Button variant="outline" size="sm" :disabled="!manual" @click="cmd.run(() => api.focusInfinity(), { refresh: ['focus'] })">
         Infinity
       </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          :disabled="readingFocus"
-          title="Fill the field with the camera's current focus position"
-          @click="useCurrentFocus"
-        >
-          Use Current
-        </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        :disabled="readingFocus"
+        title="Fill the field with the camera's current focus position"
+        @click="useCurrentFocus"
+      >
+        Use Current
+      </Button>
     </div>
     <p v-if="!manual" class="muted text-xs">Focus moves need manual mode.</p>
   </Card>

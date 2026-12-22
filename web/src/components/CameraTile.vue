@@ -57,12 +57,7 @@ const more = computed(() => Math.max(0, (presets.data.value?.length ?? 0) - MAX_
       <dt class="muted">Pan / Tilt</dt>
       <dd class="num">{{ show(s?.pan) }} / {{ show(s?.tilt) }}</dd>
       <dt class="muted">Zoom</dt>
-      <dd class="flex items-center gap-2">
-        <span class="num w-9">{{ zoomPct == null ? '—' : `${zoomPct}%` }}</span>
-        <span class="h-1 flex-1 rounded-full bg-muted">
-          <span class="block h-1 rounded-full bg-primary" :style="{ width: `${zoomPct ?? 0}%` }" />
-        </span>
-      </dd>
+      <dd class="num">{{ zoomPct == null ? '—' : `${zoomPct}%` }}</dd>
       <dt class="muted">Focus</dt>
       <dd class="num">{{ show(s?.focus_mode) }}<template v-if="s?.focus != null"> · {{ s.focus }}</template></dd>
       <dt class="muted">Exposure</dt>

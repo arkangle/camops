@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"camera-control/internal/atem"
+	"camops/internal/atem"
 )
 
 func startEmulator(t *testing.T) (*atem.Emulator, *net.UDPAddr) {

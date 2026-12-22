@@ -9,7 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"camera-control/internal/apiclient"
+	"camops/internal/apiclient"
 )
 
 // home is the first screen: the cameras and broadcasts lists, as tabs (the

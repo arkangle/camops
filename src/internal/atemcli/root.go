@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"camera-control/internal/atem"
+	"camops/internal/atem"
 
 	"github.com/spf13/cobra"
 )

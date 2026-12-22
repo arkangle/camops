@@ -3,7 +3,7 @@ package cli
 import (
 	"context"
 
-	"camera-control/internal/visca"
+	"camops/internal/visca"
 
 	"github.com/spf13/cobra"
 )

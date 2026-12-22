@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"camera-control/internal/db"
-	"camera-control/internal/emulator"
-	"camera-control/internal/visca"
+	"camops/internal/db"
+	"camops/internal/emulator"
+	"camops/internal/visca"
 )
 
 // startEmulator runs an in-process VISCA-over-IP emulator and returns its port.

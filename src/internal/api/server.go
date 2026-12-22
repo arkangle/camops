@@ -12,10 +12,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"camera-control/internal/atem"
-	"camera-control/internal/camera"
-	"camera-control/internal/db"
-	"camera-control/internal/visca"
+	"camops/internal/atem"
+	"camops/internal/camera"
+	"camops/internal/db"
+	"camops/internal/visca"
 )
 
 // Prefix is the path prefix of every API operation.

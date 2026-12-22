@@ -6,7 +6,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"camera-control/internal/visca"
+	"camops/internal/visca"
 )
 
 // WBModeBody is the white balance mode.

@@ -3,8 +3,8 @@
 package camera
 
 import (
-	"camera-control/internal/db"
-	"camera-control/internal/visca"
+	"camops/internal/db"
+	"camops/internal/visca"
 	"context"
 	"errors"
 	"fmt"

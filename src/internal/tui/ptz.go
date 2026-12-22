@@ -8,7 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"camera-control/internal/apiclient"
+	"camops/internal/apiclient"
 )
 
 // ptz is the shared pan/tilt, zoom and focus controls of one (possibly

@@ -7,8 +7,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"camera-control/internal/db"
-	"camera-control/internal/visca"
+	"camops/internal/db"
+	"camops/internal/visca"
 )
 
 type presetInput struct {

@@ -6,8 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"camera-control/internal/db"
-	"camera-control/internal/visca"
+	"camops/internal/db"
+	"camops/internal/visca"
 )
 
 // ShotImage is a shot's saved exposure and white balance. Recalling the shot

@@ -6,7 +6,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"camera-control/internal/visca"
+	"camops/internal/visca"
 )
 
 var settings = []visca.Setting{visca.SettingIris, visca.SettingShutter, visca.SettingGain, visca.SettingBright,

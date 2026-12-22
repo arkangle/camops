@@ -11,8 +11,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"camera-control/internal/apiclient"
-	"camera-control/internal/tui"
+	"camops/internal/apiclient"
+	"camops/internal/tui"
 )
 
 func main() {

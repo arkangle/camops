@@ -6,7 +6,7 @@ import (
 	"net"
 	"time"
 
-	"camera-control/internal/visca"
+	"camops/internal/visca"
 )
 
 // Server answers VISCA requests for a Camera.

@@ -16,7 +16,7 @@ import (
 	"syscall"
 	"time"
 
-	"camera-control/internal/atem"
+	"camops/internal/atem"
 )
 
 func envOr(key, def string) string {

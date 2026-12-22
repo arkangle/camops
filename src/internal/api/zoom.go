@@ -7,7 +7,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"camera-control/internal/visca"
+	"camops/internal/visca"
 )
 
 // PositionBody is an absolute zoom or focus position.

@@ -1,4 +1,4 @@
-module camera-control
+module camops
 
 go 1.27.5
 

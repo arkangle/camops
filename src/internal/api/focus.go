@@ -7,7 +7,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"camera-control/internal/visca"
+	"camops/internal/visca"
 )
 
 const manualFocusHint = "focus moves need manual focus mode (PUT /focus/mode {\"mode\":\"manual\"})"

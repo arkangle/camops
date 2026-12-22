@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"camera-control/internal/visca"
+	"camops/internal/visca"
 )
 
 func startEmu(t *testing.T, framing visca.Framing) (*Camera, *EventLog, *visca.Client) {

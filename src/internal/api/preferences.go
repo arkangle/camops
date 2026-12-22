@@ -11,7 +11,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 
-	"camera-control/internal/db"
+	"camops/internal/db"
 )
 
 // PreferencesBody holds every preference: the move speeds every control and

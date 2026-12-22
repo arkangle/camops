@@ -15,7 +15,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"camera-control/internal/apiclient"
+	"camops/internal/apiclient"
 )
 
 // Run starts the terminal app against the API at c and blocks until it quits.

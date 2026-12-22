@@ -14,7 +14,7 @@
 package main
 
 import (
-	"camera-control/internal/db"
+	"camops/internal/db"
 	"context"
 	"errors"
 	"fmt"

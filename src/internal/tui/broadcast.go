@@ -10,7 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"camera-control/internal/apiclient"
+	"camops/internal/apiclient"
 )
 
 // broadcastScreen is a broadcast (the web's /broadcasts/:id): the switcher,

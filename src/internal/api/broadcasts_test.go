@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"testing"
 
-	"camera-control/internal/api"
+	"camops/internal/api"
 )
 
 func TestPresetRecords(t *testing.T) {

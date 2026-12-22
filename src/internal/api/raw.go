@@ -7,7 +7,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"camera-control/internal/visca"
+	"camops/internal/visca"
 )
 
 // RawRequest is the body of POST /raw.

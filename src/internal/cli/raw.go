@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"camera-control/internal/visca"
+	"camops/internal/visca"
 
 	"github.com/spf13/cobra"
 )

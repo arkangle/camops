@@ -13,7 +13,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"camera-control/internal/apiclient"
+	"camops/internal/apiclient"
 )
 
 // ---- a fake camops API

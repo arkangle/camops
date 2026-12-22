@@ -13,8 +13,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"camera-control/internal/atem"
-	"camera-control/internal/db"
+	"camops/internal/atem"
+	"camops/internal/db"
 )
 
 // AtemSwitcher is a saved ATEM switcher.

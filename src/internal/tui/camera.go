@@ -12,7 +12,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"camera-control/internal/apiclient"
+	"camops/internal/apiclient"
 )
 
 // cameraScreen is one camera's controls (the web's /cameras/:slug): PTZ,

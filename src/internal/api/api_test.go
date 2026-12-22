@@ -22,11 +22,11 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib" // database/sql driver "pgx", for goose
 	"github.com/pressly/goose/v3"
 
-	"camera-control/internal/api"
-	"camera-control/internal/atem"
-	"camera-control/internal/camera"
-	"camera-control/internal/emulator"
-	"camera-control/internal/visca"
+	"camops/internal/api"
+	"camops/internal/atem"
+	"camops/internal/camera"
+	"camops/internal/emulator"
+	"camops/internal/visca"
 )
 
 // testDBURL is the URL of a separate <db>_test database, so the tests never

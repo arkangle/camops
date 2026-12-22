@@ -16,8 +16,8 @@ import (
 	"syscall"
 	"time"
 
-	"camera-control/internal/emulator"
-	"camera-control/internal/visca"
+	"camops/internal/emulator"
+	"camops/internal/visca"
 )
 
 func envOr(key, def string) string {

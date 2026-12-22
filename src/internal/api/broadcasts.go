@@ -13,8 +13,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"camera-control/internal/db"
-	"camera-control/internal/visca"
+	"camops/internal/db"
+	"camops/internal/visca"
 )
 
 // BroadcastSummary is a broadcast in the list.

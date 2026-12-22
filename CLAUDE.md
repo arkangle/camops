@@ -43,7 +43,7 @@ Queries are in `src/db/queries/*.sql`. sqlc generates `src/internal/db`, so neve
 
 ## Architecture
 
-### Go (`src/`, module `camera-control`)
+### Go (`src/`, module `camops`)
 
 - `cmd/server`: the API process. It wires a Postgres pool, `camera.Pool` and `atem.Switchers` into `api.New`.
 - `internal/api`: huma v2 handlers, one file per area, registered in `server.go`.

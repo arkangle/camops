@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"camera-control/internal/api"
-	"camera-control/internal/atem"
+	"camops/internal/api"
+	"camops/internal/atem"
 )
 
 func startAtem(t *testing.T) (*atem.Emulator, int) {

@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"camera-control/internal/visca"
+	"camops/internal/visca"
 )
 
 // Nominal mechanical limits of the virtual camera. Real cameras differ.

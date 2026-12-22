@@ -4,7 +4,7 @@ import (
 	"log/slog"
 	"testing"
 
-	"camera-control/internal/camera"
+	"camops/internal/camera"
 )
 
 func TestParseLogLevel(t *testing.T) {

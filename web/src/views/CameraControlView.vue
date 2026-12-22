@@ -14,6 +14,7 @@ import PanTiltPanel from '@/components/PanTiltPanel.vue'
 import ZoomFocusPanel from '@/components/ZoomFocusPanel.vue'
 import PresetsPanel from '@/components/PresetsPanel.vue'
 import ImagePanel from '@/components/ImagePanel.vue'
+import PlusMinusSelect from '@/components/PlusMinusSelect.vue'
 import AdvancedPanel from '@/components/AdvancedPanel.vue'
 import { cameraApi, getCamera } from '@/lib/api'
 import { statusKey, useCommand } from '@/lib/useCommand'
@@ -25,7 +26,7 @@ const slug = toRef(props, 'slug')
 
 const api = computed(() => cameraApi(slug.value))
 const cmd = useCommand(slug, api)
-// Arrows pan/tilt and -/= zoom on every tab.
+// Arrows pan/tilt and -/+ drive the chosen setting (zoom by default) on every tab.
 usePtzKeys(slug, api, cmd)
 
 const camera = useQuery({ queryKey: computed(() => ['camera', slug.value]), queryFn: () => getCamera(slug.value) })
@@ -64,6 +65,7 @@ const power = computed(() => status.data.value?.power)
         </span>
       </template>
       <template #actions>
+        <PlusMinusSelect class="mr-2" />
         <label class="mr-2 flex items-center gap-2 text-sm font-medium">
           Power
           <Switch

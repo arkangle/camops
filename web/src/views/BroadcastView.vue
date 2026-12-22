@@ -11,6 +11,7 @@ import IconButton from '@arkangle/govue-web/components/IconButton.vue'
 import { Button } from '@arkangle/govue-web/ui/button'
 import AtemPanel from '@/components/AtemPanel.vue'
 import RateSelect from '@/components/RateSelect.vue'
+import PlusMinusSelect from '@/components/PlusMinusSelect.vue'
 import CameraTile from '@/components/CameraTile.vue'
 import { normalizeKey } from '@/lib/cameraKeys'
 import PanTiltPanel from '@/components/PanTiltPanel.vue'
@@ -66,7 +67,7 @@ useIntervalFn(() => {
   if (guard.guarding.value) guard.atem.refetch()
 }, 1000)
 
-// Arrows pan/tilt and -/= zoom the active camera, shown controls or not.
+// Arrows pan/tilt and -/+ drive the chosen setting on the active camera, shown controls or not.
 usePtzKeys(active, api, cmd, () => protectedNow.value)
 // The camera tiles are always shown (and poll); the active camera's controls
 // start hidden.
@@ -162,6 +163,7 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
               {{ showControls ? 'Hide Controls' : 'Show Controls' }}
             </Button>
             <RateSelect v-model="statusRate" label="Camera Auto-Refresh Rate" />
+            <PlusMinusSelect />
             <Button variant="ghost" size="icon-sm" aria-label="Refresh All Cameras" title="Refresh All Cameras" @click="refreshAll">
               <RefreshCw />
             </Button>

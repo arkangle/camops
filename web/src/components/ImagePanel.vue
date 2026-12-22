@@ -8,6 +8,7 @@ import { NativeSelect } from '@arkangle/govue-web/ui/native-select'
 import { Switch } from '@arkangle/govue-web/ui/switch'
 import type { CameraApi } from '@/lib/api'
 import type { Command } from '@/lib/useCommand'
+import { settingStepped } from '@/lib/plusMinus'
 import { aeModes, settingNames, wbModes, type AEMode, type SettingName, type Status, type WBMode } from '@/types'
 
 // stacked: one column of cards, for a narrow space (the broadcast's right column).
@@ -65,6 +66,11 @@ async function setValue(name: SettingName) {
   await props.cmd.run(() => props.api.setSetting(name, v), { refresh: false })
   await read(name)
 }
+
+// A -/+ key step on this camera (see usePtzKeys): show the new value.
+settingStepped.on(({ api, name }) => {
+  if (api === props.api) read(name)
+})
 
 onMounted(() => {
   loadBacklight()

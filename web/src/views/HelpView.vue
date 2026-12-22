@@ -14,8 +14,16 @@ type Row = { keys: string[]; action: string; note?: string }
 
 const cameraRows: Row[] = [
   { keys: ['←', '→', '↑', '↓'], action: 'Pan and tilt', note: 'Hold to move, release to stop.' },
-  { keys: ['-', '_'], action: 'Zoom out (wide)', note: 'Hold to zoom, release to stop.' },
-  { keys: ['=', '+'], action: 'Zoom in (tele)', note: 'Hold to zoom, release to stop.' },
+  {
+    keys: ['-', '_'],
+    action: 'Down: zoom out, focus near, iris close, shutter slower, gain down, bright down',
+    note: 'Drives what the "-/+ keys" dropdown picks (Zoom by default). Zoom and Focus: hold to move, release to stop. Iris, Shutter, Gain and Bright: one step per press; holding repeats.',
+  },
+  {
+    keys: ['=', '+'],
+    action: 'Up: zoom in, focus far, iris open, shutter faster, gain up, bright up',
+    note: 'As for -. Focus needs manual focus (f); Iris needs Manual or Iris Priority exposure and Shutter needs Manual or Shutter Priority, Gain needs Manual and Bright needs Bright exposure (e), or the camera refuses the step.',
+  },
   { keys: ['f'], action: 'Toggle focus auto / manual', note: 'Lower case only: not with Shift or Caps Lock. Going to manual holds focus where autofocus left it.' },
   {
     keys: ['e'],
@@ -39,7 +47,7 @@ const ruleRows: { rule: string; detail: string }[] = [
   { rule: 'Allowed', detail: 'One character (letter, digit or symbol), or a function key F1–F12.' },
   { rule: 'Case', detail: 'Letters are case-insensitive: W and w are the same key. Shift+1 types ! and is a different key from 1.' },
   { rule: 'Unique', detail: 'Each key is used by at most one camera in a broadcast.' },
-  { rule: 'Reserved', detail: '- = + _ (zoom), f (focus), e (exposure), w (white balance), c a p (switcher), arrows and space.' },
+  { rule: 'Reserved', detail: '- = + _ (zoom, focus, iris, shutter), f (focus), e (exposure), w (white balance), c a p (switcher), arrows and space.' },
   { rule: 'Optional', detail: 'A camera without a key is selected by clicking its tile.' },
   { rule: 'Function keys', detail: 'Override the browser (F5 selects instead of reloading). F11 and F12 may still be taken by the browser or system first.' },
   { rule: 'Setting', detail: 'On the Edit Broadcast page: click a camera\'s Key box and press the key; Backspace or Delete clears it.' },
@@ -71,6 +79,7 @@ const broadcasts = computed(() =>
       <h3 class="text-sm font-semibold">Camera Keys</h3>
       <p class="muted text-xs">
         On a camera's page they move that camera; on a broadcast they move the active camera, shown controls or not.
+        The "-/+ keys" dropdown on both pages picks what - and + drive; the choice is remembered in this browser.
       </p>
       <Table>
         <TableHeader>
@@ -125,7 +134,7 @@ const broadcasts = computed(() =>
       </p>
       <p class="muted text-xs">
         With <span class="font-medium text-foreground">Protect?</span> ticked (Buttons card), while the active camera
-        is live on the switcher, the camera keys (arrows, zoom, f, e, w) do nothing and its controls are disabled; a
+        is live on the switcher, the camera keys (arrows, - =, f, e, w) do nothing and its controls are disabled; a
         move already running stops. Camera select keys and c, a, p still work. Button presses on the live camera wait
         until it's off program.
       </p>

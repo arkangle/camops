@@ -5,12 +5,14 @@ import type { Command } from '@/lib/useCommand'
 import { useHold } from '@/lib/useHold'
 import { focusToggle } from '@/lib/focusMode'
 import { cycleExposure, cycleWhiteBalance } from '@/lib/imageModes'
-import { panSpeed, tiltSpeed, zoomSpeed } from '@/lib/ptzSpeed'
+import { focusSpeed, panSpeed, tiltSpeed, zoomSpeed } from '@/lib/ptzSpeed'
+import { isStepped, plusMinusTarget, settingStepped, type SteppedTarget } from '@/lib/plusMinus'
 import type { Direction } from '@/types'
 
 const panKeys: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
-// '+' and '_' are '=' and '-' with Shift held.
-const zoomKeys: Record<string, 'tele' | 'wide'> = { '=': 'tele', '+': 'tele', '-': 'wide', _: 'wide' }
+// '+' and '_' are '=' and '-' with Shift held. '=' is up (zoom in, focus
+// far, iris open, shutter faster); '-' is down.
+const plusMinusKeys: Record<string, 'up' | 'down'> = { '=': 'up', '+': 'up', '-': 'down', _: 'down' }
 // f toggles auto / manual focus; e and w step to the next exposure / white
 // balance mode. Lower case only, so F, E and W (Shift or Caps Lock) are free.
 const modeKeys: Record<string, (cmd: Command, api: CameraApi) => Promise<unknown>> = {
@@ -25,8 +27,10 @@ export const ignored = (e: KeyboardEvent) =>
   null
 
 /**
- * Keyboard control for a page's camera: hold an arrow key to pan/tilt, = (or
- * +) to zoom in, - (or _) to zoom out; release to stop. One move at a time.
+ * Keyboard control for a page's camera: hold an arrow key to pan/tilt; release
+ * to stop. = (or +) and - (or _) drive what plusMinusTarget picks: hold to zoom
+ * or focus (in/far, out/near), or press to step iris, shutter, gain or bright up/down
+ * (holding repeats the step). One move at a time.
  * f toggles focus between auto and manual (manual holds focus where it is);
  * e and w step through the exposure and white balance modes.
  * Works anywhere on the page, including on a focused tab (whose own arrow-key
@@ -47,6 +51,20 @@ export function usePtzKeys(
   const hold = useHold(() => stops.shift()?.() ?? Promise.resolve())
   let heldKey = ''
 
+  // Steps one setting; a refused step (wrong exposure mode) shows as the
+  // command error. The Settings list, if open, re-reads the value.
+  let stepping = false
+  async function stepSetting(cam: CameraApi, name: SteppedTarget, dir: 'up' | 'down') {
+    if (stepping) return // key repeat is faster than the camera; drop extras
+    stepping = true
+    try {
+      await cmd.run(() => cam.stepSetting(name, dir), { refresh: false })
+      settingStepped.emit({ api: cam, name })
+    } finally {
+      stepping = false
+    }
+  }
+
   function press(key: string, start: (cam: CameraApi) => Promise<unknown>, stop: (cam: CameraApi) => Promise<unknown>) {
     if (hold.isActive() || !slug.value) return
     const cam = api.value
@@ -60,12 +78,20 @@ export function usePtzKeys(
     'keydown',
     (e: KeyboardEvent) => {
       const pan = panKeys[e.key]
-      const zoom = zoomKeys[e.key]
+      const dir = plusMinusKeys[e.key]
       const modeKey = modeKeys[e.key]
-      if ((!pan && !zoom && !modeKey) || e.ctrlKey || e.metaKey || e.altKey || ignored(e)) return
+      if ((!pan && !dir && !modeKey) || e.ctrlKey || e.metaKey || e.altKey || ignored(e)) return
       e.preventDefault()
       e.stopPropagation() // e.g. a focused tab would move to the next tab
-      if (e.repeat || blocked()) return
+      if (blocked()) return
+      const target = plusMinusTarget.value
+      if (dir && isStepped(target)) {
+        // A step per press; key repeat steps again. Not while a move is held.
+        if (hold.isActive() || !slug.value) return
+        void stepSetting(api.value, target, dir)
+        return
+      }
+      if (e.repeat) return
       if (modeKey) {
         // One command per press; not while a move is held.
         if (hold.isActive() || !slug.value) return
@@ -76,18 +102,35 @@ export function usePtzKeys(
           (cam) => cam.panTiltMove(pan, panSpeed.value, tiltSpeed.value),
           (cam) => cmd.run(() => cam.panTiltStop(), { refresh: ['pantilt'] }),
         )
+      else if (target === 'focus')
+        press(
+          e.key,
+          (cam) => cam.focusDrive(dir === 'up' ? 'far' : 'near', focusSpeed.value),
+          (cam) => cmd.run(() => cam.focusStop(), { refresh: ['focus'] }),
+        )
       else
         press(
           e.key,
-          (cam) => cam.zoomDrive(zoom!, zoomSpeed.value),
+          (cam) => cam.zoomDrive(dir === 'up' ? 'tele' : 'wide', zoomSpeed.value),
           (cam) => cmd.run(() => cam.zoomStop(), { refresh: ['zoom'] }),
         )
     },
     { capture: true },
   )
+  // The keys are ignored while a select has focus, so a select gives it up
+  // once a choice is made (exposure mode, white balance, -/+ target, rates…):
+  // the keys work straight away, without clicking the page.
+  useEventListener(
+    window,
+    'change',
+    (e: Event) => {
+      if (e.target instanceof HTMLSelectElement) e.target.blur()
+    },
+    { capture: true },
+  )
   useEventListener(window, 'keyup', (e: KeyboardEvent) => {
     // Shift may be released first, turning '+' back into '=': match either.
-    const same = e.key === heldKey || (zoomKeys[e.key] && zoomKeys[e.key] === zoomKeys[heldKey])
+    const same = e.key === heldKey || (plusMinusKeys[e.key] && plusMinusKeys[e.key] === plusMinusKeys[heldKey])
     if (same && heldKey) {
       heldKey = ''
       hold.release()
@@ -97,6 +140,10 @@ export function usePtzKeys(
   // Switching camera stops a held move (on the camera it was moving), and so
   // does the camera becoming protected mid-move.
   watch(slug, () => hold.release())
+  watch(plusMinusTarget, () => {
+    heldKey = ''
+    hold.release()
+  })
   watch(blocked, (b) => {
     if (b) {
       heldKey = ''

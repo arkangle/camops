@@ -141,7 +141,8 @@ const broadcasts = computed(() =>
         With <span class="font-medium text-foreground">Protect?</span> ticked (Buttons card), while the active camera
         is live on the switcher, the camera keys (arrows, - +, f, e, w; not Ctrl+= or Ctrl+-) do nothing and its controls are disabled; a
         move already running stops. Camera select keys and c, a, p still work. Button presses on the live camera wait
-        until it's off program.
+        until it's off program. "Live" comes from the switcher state, read at the Switcher Auto-Refresh Rate; a cut made
+        in camops counts at once, but one made on the switcher itself is only seen at the next read (or Refresh).
       </p>
     </Card>
 

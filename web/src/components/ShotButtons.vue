@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
-import { useIntervalFn } from '@vueuse/core'
 import { Plus } from '@lucide/vue'
 import { confirm, errorMessage } from '@arkangle/govue-web'
 import { Card } from '@arkangle/govue-web/ui/card'
@@ -100,7 +99,6 @@ const { atem, guarding, isLive } = useLiveGuard(() => props.broadcast.atem_switc
 // group, and what to run once the camera is off program.
 type Waiting = { key: string; group: string; run: () => Promise<void> }
 const pending = reactive<Record<string, Waiting>>({})
-const waiting = computed(() => Object.keys(pending).length > 0)
 
 // Drops every waiting press of button key, and its yellow/orange selection.
 function dropKey(key: string) {
@@ -138,13 +136,8 @@ watch(
 watch(protectLive, (on) => {
   if (!on) for (const cam of Object.keys(pending)) dropCamera(cam)
 })
-// Watch the switcher closely while something waits, whatever its poll rate.
-useIntervalFn(
-  () => {
-    if (waiting.value) atem.refetch()
-  },
-  500,
-)
+// Waiting presses run when the switcher state shows the camera off program:
+// at the switcher's refresh rate, or at once for a cut made in camops.
 
 async function runRecall(bt: BroadcastButton, cameras?: string[]) {
   busy.value = keyOf(bt)

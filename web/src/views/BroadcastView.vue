@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { useDocumentVisibility, useEventListener, useIntervalFn } from '@vueuse/core'
+import { useDocumentVisibility, useEventListener } from '@vueuse/core'
 import { ChevronDown, ChevronUp, RefreshCw } from '@lucide/vue'
 import PageHeader from '@arkangle/govue-web/components/PageHeader.vue'
 import QueryState from '@arkangle/govue-web/components/QueryState.vue'
@@ -61,11 +61,8 @@ const cmd = useCommand(active, api)
 // Protect? with the active camera live: no moves or setting changes on it.
 const guard = useLiveGuard(switcherId)
 const protectedNow = computed(() => guard.guarding.value && !!active.value && guard.isLive(active.value))
-// Watch program closely while protecting, whatever the switcher's poll rate,
-// so the lock follows a cut made on the switcher itself within a second.
-useIntervalFn(() => {
-  if (guard.guarding.value) guard.atem.refetch()
-}, 1000)
+// The lock follows the switcher state at its chosen refresh rate; cuts made in
+// camops update that state at once.
 
 // Arrows pan/tilt and -/+ drive the chosen setting on the active camera, shown controls or not.
 usePtzKeys(active, api, cmd, () => protectedNow.value)

@@ -65,6 +65,10 @@ const more = computed(() => Math.max(0, (presets.data.value?.length ?? 0) - MAX_
       </dd>
       <dt class="muted">Focus</dt>
       <dd class="num">{{ show(s?.focus_mode) }}<template v-if="s?.focus != null"> · {{ s.focus }}</template></dd>
+      <dt class="muted">Exposure</dt>
+      <dd class="text-right">{{ show(s?.ae_mode) }}</dd>
+      <dt class="muted">White Balance</dt>
+      <dd class="text-right">{{ show(s?.wb_mode) }}</dd>
     </dl>
     <p v-if="live.error.value && s" class="error truncate text-xs" :title="errorMessage(live.error.value, '')">
       Last read failed

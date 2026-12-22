@@ -173,18 +173,18 @@ func TestBroadcastCameraKeys(t *testing.T) {
 	// Create: upper case is kept as lower case, function keys as F1-F12; b has none.
 	var b api.Broadcast
 	c.call("POST", "/broadcasts", map[string]any{"name": "Show", "cameras": []string{"a", "b", "c"},
-		"camera_keys": map[string]string{"a": "W", "c": "f5"}}, 201, &b)
-	expect(b, map[string]string{"a": "w", "c": "F5"})
+		"camera_keys": map[string]string{"a": "Q", "c": "f5"}}, 201, &b)
+	expect(b, map[string]string{"a": "q", "c": "F5"})
 	id := itoa(b.ID)
 	c.call("GET", "/broadcasts/"+id, nil, 200, &b)
-	expect(b, map[string]string{"a": "w", "c": "F5"})
+	expect(b, map[string]string{"a": "q", "c": "F5"})
 
 	// Reordering or dropping cameras keeps the remaining cameras' keys.
 	c.call("PATCH", "/broadcasts/"+id, map[string]any{"cameras": []string{"c", "a"}}, 200, &b)
 	if b.Cameras[0].Slug != "c" {
 		t.Fatalf("order: %+v", b.Cameras)
 	}
-	expect(b, map[string]string{"a": "w", "c": "F5"})
+	expect(b, map[string]string{"a": "q", "c": "F5"})
 
 	// Keys alone replace every key; a camera left out has none.
 	c.call("PATCH", "/broadcasts/"+id, map[string]any{"camera_keys": map[string]string{"a": "1"}}, 200, &b)
@@ -199,6 +199,8 @@ func TestBroadcastCameraKeys(t *testing.T) {
 		{"a": "X", "b": "x"}, // same key, any case
 		{"a": "f"},           // focus
 		{"a": "c"},           // switcher cut
+		{"a": "e"},           // exposure mode
+		{"a": "w"},           // white balance
 		{"a": "p"},           // switcher preview
 		{"a": "-"},           // zoom
 		{"a": " "},           // space

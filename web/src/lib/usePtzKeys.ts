@@ -4,14 +4,20 @@ import type { CameraApi } from '@/lib/api'
 import type { Command } from '@/lib/useCommand'
 import { useHold } from '@/lib/useHold'
 import { focusToggle } from '@/lib/focusMode'
+import { cycleExposure, cycleWhiteBalance } from '@/lib/imageModes'
 import { panSpeed, tiltSpeed, zoomSpeed } from '@/lib/ptzSpeed'
 import type { Direction } from '@/types'
 
 const panKeys: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
 // '+' and '_' are '=' and '-' with Shift held.
 const zoomKeys: Record<string, 'tele' | 'wide'> = { '=': 'tele', '+': 'tele', '-': 'wide', _: 'wide' }
-// f toggles auto / manual focus. Lower case only, so F (Shift or Caps Lock) is free.
-const isFocusKey = (e: KeyboardEvent) => e.key === 'f'
+// f toggles auto / manual focus; e and w step to the next exposure / white
+// balance mode. Lower case only, so F, E and W (Shift or Caps Lock) are free.
+const modeKeys: Record<string, (cmd: Command, api: CameraApi) => Promise<unknown>> = {
+  f: focusToggle,
+  e: cycleExposure,
+  w: cycleWhiteBalance,
+}
 
 // Keys are left alone while typing in a field, on a slider, or in a dialog.
 export const ignored = (e: KeyboardEvent) =>
@@ -21,7 +27,8 @@ export const ignored = (e: KeyboardEvent) =>
 /**
  * Keyboard control for a page's camera: hold an arrow key to pan/tilt, = (or
  * +) to zoom in, - (or _) to zoom out; release to stop. One move at a time.
- * f toggles focus between auto and manual (manual holds focus where it is).
+ * f toggles focus between auto and manual (manual holds focus where it is);
+ * e and w step through the exposure and white balance modes.
  * Works anywhere on the page, including on a focused tab (whose own arrow-key
  * navigation it takes over). Keys with Ctrl, Alt or Meta are left to the
  * browser (Ctrl+- still zooms the page). If slug changes while a key is held,
@@ -48,15 +55,15 @@ export function usePtzKeys(slug: Ref<string>, api: Ref<CameraApi>, cmd: Command)
     (e: KeyboardEvent) => {
       const pan = panKeys[e.key]
       const zoom = zoomKeys[e.key]
-      const focus = isFocusKey(e)
-      if ((!pan && !zoom && !focus) || e.ctrlKey || e.metaKey || e.altKey || ignored(e)) return
+      const modeKey = modeKeys[e.key]
+      if ((!pan && !zoom && !modeKey) || e.ctrlKey || e.metaKey || e.altKey || ignored(e)) return
       e.preventDefault()
       e.stopPropagation() // e.g. a focused tab would move to the next tab
       if (e.repeat) return
-      if (focus) {
+      if (modeKey) {
         // One command per press; not while a move is held.
         if (hold.isActive() || !slug.value) return
-        void focusToggle(cmd, api.value)
+        void modeKey(cmd, api.value)
       } else if (pan)
         press(
           e.key,

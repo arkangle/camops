@@ -6,7 +6,7 @@ import type { Status } from '@/types'
 
 /** Full live status of a camera (GET /status), as the camera page polls it. */
 export const statusKey = (slug: string) => ['status', slug] as const
-/** Pan/tilt/zoom/focus only, as a broadcast tile polls it. Same Status shape. */
+/** Pan/tilt/zoom/focus and AE/WB modes, as a broadcast tile polls it. Same Status shape. */
 export const ptzfKey = (slug: string) => ['ptzf', slug] as const
 /** Presets camops has recorded for a camera. */
 export const presetsKey = (slug: string) => ['presets', slug] as const

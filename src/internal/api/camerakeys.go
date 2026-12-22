@@ -15,7 +15,7 @@ import (
 // web/src/lib/cameraKeys.ts keeps the same list.
 var reservedCameraKeys = map[string]string{
 	"-": "zoom", "=": "zoom", "+": "zoom", "_": "zoom",
-	"f": "focus", "c": "the switcher's Cut", "a": "the switcher's Auto",
+	"f": "focus", "e": "exposure mode", "w": "white balance", "c": "the switcher's Cut", "a": "the switcher's Auto",
 	"p": "the switcher's Preview",
 }
 

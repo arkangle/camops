@@ -7,9 +7,9 @@ import { ptzfParts, readStatusParts } from '@/lib/statusParts'
 import { statusRate } from '@/lib/statusRate'
 
 /**
- * A camera's pan/tilt/zoom/focus, polled at the shared rate while the page is
- * visible: 3 small reads instead of the 9-inquiry /status. Every caller with
- * the same slug shares one query.
+ * A camera's pan/tilt/zoom/focus and exposure / white balance modes, polled at
+ * the shared rate while the page is visible: 5 small reads instead of the
+ * 9-inquiry /status. Every caller with the same slug shares one query.
  */
 export function usePtzf(slug: Ref<string>) {
   const visible = useDocumentVisibility()

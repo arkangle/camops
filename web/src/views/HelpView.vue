@@ -17,6 +17,16 @@ const cameraRows: Row[] = [
   { keys: ['-', '_'], action: 'Zoom out (wide)', note: 'Hold to zoom, release to stop.' },
   { keys: ['=', '+'], action: 'Zoom in (tele)', note: 'Hold to zoom, release to stop.' },
   { keys: ['f'], action: 'Toggle focus auto / manual', note: 'Lower case only: not with Shift or Caps Lock. Going to manual holds focus where autofocus left it.' },
+  {
+    keys: ['e'],
+    action: 'Next exposure mode',
+    note: 'Full Auto → Manual → Shutter Priority → Iris Priority → Bright, then back to Full Auto. Lower case only.',
+  },
+  {
+    keys: ['w'],
+    action: 'Next white balance mode',
+    note: 'Auto → Indoor → Outdoor → One-Push → ATW → Manual, then back to Auto. Lower case only.',
+  },
 ]
 
 const switcherRows: Row[] = [
@@ -29,7 +39,7 @@ const ruleRows: { rule: string; detail: string }[] = [
   { rule: 'Allowed', detail: 'One character (letter, digit or symbol), or a function key F1–F12.' },
   { rule: 'Case', detail: 'Letters are case-insensitive: W and w are the same key. Shift+1 types ! and is a different key from 1.' },
   { rule: 'Unique', detail: 'Each key is used by at most one camera in a broadcast.' },
-  { rule: 'Reserved', detail: '- = + _ (zoom), f (focus), c a p (switcher), arrows and space.' },
+  { rule: 'Reserved', detail: '- = + _ (zoom), f (focus), e (exposure), w (white balance), c a p (switcher), arrows and space.' },
   { rule: 'Optional', detail: 'A camera without a key is selected by clicking its tile.' },
   { rule: 'Function keys', detail: 'Override the browser (F5 selects instead of reloading). F11 and F12 may still be taken by the browser or system first.' },
   { rule: 'Setting', detail: 'On the Edit Broadcast page: click a camera\'s Key box and press the key; Backspace or Delete clears it.' },

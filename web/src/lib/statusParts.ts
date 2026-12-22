@@ -44,7 +44,7 @@ export async function readPart(api: CameraApi, part: StatusPart): Promise<Partia
 }
 
 /** The parts a broadcast tile shows. */
-export const ptzfParts: StatusPart[] = ['pantilt', 'zoom', 'focus']
+export const ptzfParts: StatusPart[] = ['pantilt', 'zoom', 'focus', 'ae', 'wb']
 
 /** A Status with nothing known yet. */
 export const emptyStatus: Status = {

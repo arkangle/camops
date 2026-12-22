@@ -9,6 +9,8 @@ export const reservedKeys: Record<string, string> = {
   '+': 'zoom',
   _: 'zoom',
   f: 'focus',
+  e: 'exposure mode',
+  w: 'white balance',
   c: "the switcher's Cut",
   a: "the switcher's Auto",
   p: "the switcher's Preview",

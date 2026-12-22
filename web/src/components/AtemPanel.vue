@@ -42,14 +42,14 @@ function previewActive() {
   if (input.number !== state.preview) cmd.run((id) => atemPreview(id, input.number))
 }
 
-// c cuts, a runs Auto, p puts the active camera on preview (upper case too, for
-// Shift or Caps Lock). Same rules as the camera keys: not while typing, nor with
-// Ctrl, Alt or Meta.
+// c cuts, a runs Auto, p puts the active camera on preview: lower case only,
+// so C, A and P (Shift or Caps Lock) are free. Same rules as the camera keys:
+// not while typing, nor with Ctrl, Alt or Meta.
 useEventListener(
   window,
   'keydown',
   (e: KeyboardEvent) => {
-    const key = e.key.toLowerCase()
+    const key = e.key
     if (key !== 'c' && key !== 'a' && key !== 'p') return
     if (e.ctrlKey || e.metaKey || e.altKey || ignored(e)) return
     e.preventDefault()
@@ -146,7 +146,7 @@ const solidPreview =
             variant="outline"
             :class="i.number === d.preview && solidPreview"
             :disabled="cmd.busy.value"
-            :title="`${i.number}: ${i.name} — put on preview (p for the active camera)`"
+            :title="`${i.number}: ${i.name} — put on preview`"
             @click="run((id) => atemPreview(id, i.number))"
           >
             {{ label(i) }}
@@ -154,8 +154,8 @@ const solidPreview =
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <Button variant="outline" :disabled="cmd.busy.value" title="Key: c" @click="run(atemCut)">Cut</Button>
-        <Button variant="outline" :disabled="cmd.busy.value || d.in_transition" title="Key: a" @click="run(atemAuto)">
+        <Button variant="outline" :disabled="cmd.busy.value" @click="run(atemCut)">Cut</Button>
+        <Button variant="outline" :disabled="cmd.busy.value || d.in_transition" @click="run(atemAuto)">
           Auto
         </Button>
         <span v-if="d.in_transition" class="h-1.5 w-32 overflow-hidden rounded-full bg-muted">

@@ -12,7 +12,7 @@ import { Button } from '@arkangle/govue-web/ui/button'
 import AtemPanel from '@/components/AtemPanel.vue'
 import RateSelect from '@/components/RateSelect.vue'
 import CameraTile from '@/components/CameraTile.vue'
-import { keyLabel, normalizeKey } from '@/lib/cameraKeys'
+import { normalizeKey } from '@/lib/cameraKeys'
 import PanTiltPanel from '@/components/PanTiltPanel.vue'
 import ZoomFocusPanel from '@/components/ZoomFocusPanel.vue'
 import ShotButtons from '@/components/ShotButtons.vue'
@@ -77,7 +77,6 @@ useEventListener(
   },
   { capture: true },
 )
-const keyed = computed(() => cameras.value.filter((c) => c.key))
 
 // A tile's preset chip: make that camera active and recall the preset on it.
 async function recallPreset(slug: string, n: number) {
@@ -145,20 +144,6 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
               <RefreshCw />
             </Button>
           </div>
-          <p v-if="!showControls && activeCamera" class="muted -mt-4 text-xs">
-            Arrows and - / = move <span class="font-medium text-foreground">{{ activeCamera.name }}</span>; f toggles auto /
-            manual focus.
-            <template v-if="keyed.length">
-              Cameras:
-              <template v-for="(c, i) in keyed" :key="c.slug">
-                <span v-if="i" aria-hidden="true"> · </span>
-                <kbd class="num font-medium text-foreground">{{ keyLabel(c.key!) }}</kbd> {{ c.name }}
-              </template>
-            </template>
-            <template v-else>
-              No camera keys set: <RouterLink :to="`/broadcasts/${id}/edit`" class="link">add some</RouterLink>.
-            </template>
-          </p>
 
           <template v-if="showControls">
           <div class="flex flex-col gap-3">

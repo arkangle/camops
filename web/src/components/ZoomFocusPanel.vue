@@ -72,7 +72,7 @@ function slideFocus() {
   props.cmd.run(() => props.api.setFocus(focusSlider.value), { refresh: ['focus'] })
 }
 
-// When the camera turns to manual (Manual button, the m key, or anyone else),
+// When the camera turns to manual (Manual button, the f key, or anyone else),
 // the field takes the position it's holding.
 watch(
   () => [props.status?.focus_mode, props.status?.focus] as const,
@@ -109,10 +109,7 @@ async function useCurrentFocus() {
 
 <template>
   <Card v-if="only !== 'focus'">
-    <div class="flex items-baseline gap-2">
-      <h3 class="text-sm font-semibold">Zoom</h3>
-      <span class="muted text-xs">Hold - / = to zoom out / in.</span>
-    </div>
+    <h3 class="text-sm font-semibold">Zoom</h3>
     <div class="flex flex-wrap items-center gap-3">
       <HoldButton label="Zoom Out (Wide)" class="size-12" v-bind="zoomHold.handlers(zoom('wide'))">
         <ZoomOut class="size-5" />
@@ -141,7 +138,6 @@ async function useCurrentFocus() {
   <Card v-if="only !== 'zoom'">
     <div class="flex items-center gap-3">
       <h3 class="text-sm font-semibold">Focus</h3>
-      <span class="muted text-xs">f toggles auto / manual.</span>
       <div class="ml-auto flex gap-1">
         <Button
           size="sm"

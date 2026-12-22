@@ -1,0 +1,161 @@
+<script setup lang="ts">
+// Keyboard keys: what each does and where, the rules for camera select keys,
+// and each broadcast's camera keys.
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
+import { useQueries, useQuery } from '@tanstack/vue-query'
+import PageHeader from '@arkangle/govue-web/components/PageHeader.vue'
+import { Card } from '@arkangle/govue-web/ui/card'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@arkangle/govue-web/ui/table'
+import { getBroadcast, listBroadcasts } from '@/lib/api'
+import { keyLabel } from '@/lib/cameraKeys'
+
+type Row = { keys: string[]; action: string; note?: string }
+
+const cameraRows: Row[] = [
+  { keys: ['←', '→', '↑', '↓'], action: 'Pan and tilt', note: 'Hold to move, release to stop.' },
+  { keys: ['-', '_'], action: 'Zoom out (wide)', note: 'Hold to zoom, release to stop.' },
+  { keys: ['=', '+'], action: 'Zoom in (tele)', note: 'Hold to zoom, release to stop.' },
+  { keys: ['f'], action: 'Toggle focus auto / manual', note: 'Lower case only: not with Shift or Caps Lock. Going to manual holds focus where autofocus left it.' },
+]
+
+const switcherRows: Row[] = [
+  { keys: ['c'], action: 'Cut', note: 'Swaps program and preview at once.' },
+  { keys: ['a'], action: 'Auto', note: "Mix transition, using the switcher's Auto frames. Not while one is running." },
+  { keys: ['p'], action: 'Preview the active camera', note: "Puts the active camera's input on preview." },
+]
+
+const ruleRows: { rule: string; detail: string }[] = [
+  { rule: 'Allowed', detail: 'One character (letter, digit or symbol), or a function key F1–F12.' },
+  { rule: 'Case', detail: 'Letters are case-insensitive: W and w are the same key. Shift+1 types ! and is a different key from 1.' },
+  { rule: 'Unique', detail: 'Each key is used by at most one camera in a broadcast.' },
+  { rule: 'Reserved', detail: '- = + _ (zoom), f (focus), c a p (switcher), arrows and space.' },
+  { rule: 'Optional', detail: 'A camera without a key is selected by clicking its tile.' },
+  { rule: 'Function keys', detail: 'Override the browser (F5 selects instead of reloading). F11 and F12 may still be taken by the browser or system first.' },
+  { rule: 'Setting', detail: 'On the Edit Broadcast page: click a camera\'s Key box and press the key; Backspace or Delete clears it.' },
+]
+
+// Each broadcast's camera keys.
+const list = useQuery({ queryKey: ['broadcasts'], queryFn: listBroadcasts })
+const details = useQueries({
+  queries: computed(() =>
+    (list.data.value ?? []).map((b) => ({ queryKey: ['broadcast', b.id], queryFn: () => getBroadcast(b.id) })),
+  ),
+})
+const broadcasts = computed(() =>
+  (list.data.value ?? []).map((b, i) => ({
+    id: b.id,
+    name: b.name,
+    cameras: details.value[i]?.data?.cameras ?? null,
+  })),
+)
+</script>
+
+<template>
+  <div class="flex flex-col gap-6">
+    <PageHeader title="Help">
+      <template #subtitle>Keyboard keys on the Camera and Broadcast pages.</template>
+    </PageHeader>
+
+    <Card>
+      <h3 class="text-sm font-semibold">Camera Keys</h3>
+      <p class="muted text-xs">
+        On a camera's page they move that camera; on a broadcast they move the active camera, shown controls or not.
+      </p>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead class="w-32">Key</TableHead>
+            <TableHead>Action</TableHead>
+            <TableHead>Notes</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow v-for="r in cameraRows" :key="r.action">
+            <TableCell>
+              <kbd v-for="k in r.keys" :key="k" class="mr-1 rounded border px-1.5 font-mono text-xs">{{ k }}</kbd>
+            </TableCell>
+            <TableCell class="font-medium">{{ r.action }}</TableCell>
+            <TableCell class="muted text-xs whitespace-normal">{{ r.note }}</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </Card>
+
+    <Card>
+      <h3 class="text-sm font-semibold">Broadcast Keys</h3>
+      <p class="muted text-xs">On a broadcast's page, as well as the camera keys above.</p>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead class="w-32">Key</TableHead>
+            <TableHead>Action</TableHead>
+            <TableHead>Notes</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell><span class="muted text-xs">Set per camera</span></TableCell>
+            <TableCell class="font-medium">Select a camera</TableCell>
+            <TableCell class="muted text-xs whitespace-normal">
+              Makes it the active camera. Its key shows on its tile; see the rules and each broadcast's keys below.
+            </TableCell>
+          </TableRow>
+          <TableRow v-for="r in switcherRows" :key="r.action">
+            <TableCell>
+              <kbd v-for="k in r.keys" :key="k" class="mr-1 rounded border px-1.5 font-mono text-xs">{{ k }}</kbd>
+            </TableCell>
+            <TableCell class="font-medium">{{ r.action }}</TableCell>
+            <TableCell class="muted text-xs whitespace-normal">{{ r.note }} Only with a connected switcher; lower case only, not with Shift or Caps Lock.</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+      <p class="muted text-xs">
+        Keys are ignored while typing in a field, in a dialog, or with Ctrl, Alt or Meta held.
+      </p>
+    </Card>
+
+    <Card>
+      <h3 class="text-sm font-semibold">Camera Select Keys</h3>
+      <Table>
+        <TableBody>
+          <TableRow v-for="r in ruleRows" :key="r.rule">
+            <TableCell class="w-32 font-medium">{{ r.rule }}</TableCell>
+            <TableCell class="text-sm whitespace-normal">{{ r.detail }}</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </Card>
+
+    <Card>
+      <h3 class="text-sm font-semibold">Each Broadcast's Camera Keys</h3>
+      <p v-if="list.data.value && !broadcasts.length" class="muted text-sm">No broadcasts yet.</p>
+      <Table v-else>
+        <TableHeader>
+          <TableRow>
+            <TableHead class="w-48">Broadcast</TableHead>
+            <TableHead>Keys</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow v-for="b in broadcasts" :key="b.id">
+            <TableCell class="align-top">
+              <RouterLink :to="`/broadcasts/${b.id}`" class="link font-medium">{{ b.name }}</RouterLink>
+            </TableCell>
+            <TableCell class="whitespace-normal">
+              <span v-if="!b.cameras" class="muted text-xs">Loading…</span>
+              <span v-else-if="!b.cameras.some((c) => c.key)" class="muted text-xs">
+                No keys set. <RouterLink :to="`/broadcasts/${b.id}/edit`" class="link">Add some</RouterLink>.
+              </span>
+              <span v-else class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                <span v-for="c in b.cameras.filter((x) => x.key)" :key="c.slug">
+                  <kbd class="rounded border px-1.5 font-mono text-xs">{{ keyLabel(c.key!) }}</kbd> {{ c.name }}
+                </span>
+              </span>
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </Card>
+  </div>
+</template>

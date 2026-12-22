@@ -10,8 +10,8 @@ import type { Direction } from '@/types'
 const panKeys: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
 // '+' and '_' are '=' and '-' with Shift held.
 const zoomKeys: Record<string, 'tele' | 'wide'> = { '=': 'tele', '+': 'tele', '-': 'wide', _: 'wide' }
-// f toggles auto / manual focus (F too, for Shift or Caps Lock).
-const isFocusKey = (e: KeyboardEvent) => e.key === 'f' || e.key === 'F'
+// f toggles auto / manual focus. Lower case only, so F (Shift or Caps Lock) is free.
+const isFocusKey = (e: KeyboardEvent) => e.key === 'f'
 
 // Keys are left alone while typing in a field, on a slider, or in a dialog.
 export const ignored = (e: KeyboardEvent) =>

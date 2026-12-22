@@ -11,6 +11,7 @@ const links: NavLink[] = [
   { to: '/atem', label: 'Switchers' },
   { to: '/broadcasts', label: 'Broadcasts' },
   { to: '/settings', label: 'Settings' },
+  { to: '/help', label: 'Help' },
 ]
 </script>
 

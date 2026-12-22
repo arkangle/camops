@@ -95,6 +95,21 @@ export interface Shot {
   zoom?: number
   focus_mode?: FocusMode
   focus?: number
+  /** Exposure and white balance set after the move; absent leaves them alone. Filled in when the button is stored. */
+  image?: ShotImage
+}
+
+/** A shot's saved exposure and white balance; each value only with the mode that uses it. */
+export interface ShotImage {
+  ae_mode?: AEMode
+  iris?: number
+  shutter?: number
+  gain?: number
+  bright?: number
+  expcomp?: number
+  wb_mode?: WBMode
+  rgain?: number
+  bgain?: number
 }
 
 export interface BroadcastButton {

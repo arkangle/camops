@@ -56,7 +56,7 @@ Queries are in `src/db/queries/*.sql`. sqlc generates `src/internal/db`, so neve
 
 Domain concepts:
 - **Broadcasts** hold an ordered set of cameras, each with an optional select key. A broadcast uses at most one switcher.
-- **Buttons** ("shots") belong to a broadcast. Each recalls or stores a preset or position on one or more cameras; one with several cameras is a scene.
+- **Buttons** ("shots") belong to a broadcast. Each recalls or stores a preset or position on one or more cameras; one with several cameras is a scene. Storing a button also saves each camera's exposure and white balance (`ShotImage`, only the values its mode uses), and recall sets them after the move; shots without one leave them alone.
 - **Switchers** map their inputs to cameras, and save their own Auto length (`mix_frames`). camops sets that length on the switcher when it's saved and again before each Auto.
 - **Preferences** are camops-wide values, one row each in `app_settings`: move speeds and the preset-button count. The allowed values are checked twice, in the migration's CHECK and in `prefDefs` in `preferences.go`.
 

@@ -10,7 +10,7 @@ import { Checkbox } from '@arkangle/govue-web/ui/checkbox'
 import { NativeSelect } from '@arkangle/govue-web/ui/native-select'
 import { createButton, updateButton } from '@/lib/api'
 import { presetsKey, ptzfKey } from '@/lib/useCommand'
-import type { BroadcastButton, Camera, FocusMode, PresetRecord, Shot, Status } from '@/types'
+import type { BroadcastButton, Camera, FocusMode, PresetRecord, Shot, ShotImage, Status } from '@/types'
 
 const props = defineProps<{
   broadcastId: number
@@ -34,6 +34,8 @@ interface Row {
   zoom: string
   focusMode: '' | FocusMode
   focus: string
+  // Saved exposure / white balance, kept as is (storing the button fills it in).
+  image?: ShotImage
 }
 
 const name = ref('')
@@ -58,6 +60,7 @@ function reset() {
       zoom: str(sh?.zoom),
       focusMode: sh?.focus_mode ?? '',
       focus: str(sh?.focus),
+      image: sh?.image,
     }
   }
 }
@@ -90,14 +93,14 @@ function shots(): Shot[] | string {
     if (r.mode === 'preset') {
       const p = num(r.preset)
       if (p === undefined) return `${c.name}: enter a preset number.`
-      out.push({ camera: c.slug, preset: p })
+      out.push({ camera: c.slug, preset: p, ...(r.image && { image: r.image }) })
     } else {
       const pan = num(r.pan)
       const tilt = num(r.tilt)
       const zoom = num(r.zoom)
       if (pan === undefined || tilt === undefined || zoom === undefined)
         return `${c.name}: enter pan, tilt and zoom (or use the current position).`
-      const sh: Shot = { camera: c.slug, pan, tilt, zoom }
+      const sh: Shot = { camera: c.slug, pan, tilt, zoom, ...(r.image && { image: r.image }) }
       if (r.focusMode) {
         sh.focus_mode = r.focusMode
         if (r.focusMode === 'manual' && num(r.focus) !== undefined) sh.focus = num(r.focus)
@@ -107,6 +110,19 @@ function shots(): Shot[] | string {
   }
   if (!out.length) return 'Include at least one camera.'
   return out
+}
+
+// One line for a saved image, e.g. "Exposure Manual · iris 8 · shutter 12 · gain 2 · WB Indoor".
+function imageLine(img: ShotImage) {
+  const parts: string[] = []
+  if (img.ae_mode) {
+    const vals = (['iris', 'shutter', 'gain', 'bright', 'expcomp'] as const).filter((k) => img[k] != null)
+    parts.push(`Exposure ${img.ae_mode}`, ...vals.map((k) => `${k} ${img[k]}`))
+  }
+  if (img.wb_mode) {
+    parts.push(`WB ${img.wb_mode}`, ...(['rgain', 'bgain'] as const).filter((k) => img[k] != null).map((k) => `${k} ${img[k]}`))
+  }
+  return parts.join(' · ')
 }
 
 const included = computed(() => props.cameras.filter((c) => rows[c.slug]?.include).length)
@@ -216,6 +232,20 @@ async function save() {
                   <Button type="button" variant="ghost" size="sm" :disabled="!hasLive(c.slug)" @click="useCurrent(c.slug)">
                     Use Current
                   </Button>
+                </div>
+                <div class="muted flex flex-wrap items-center gap-2 text-xs">
+                  <template v-if="rows[c.slug]!.image">
+                    <span>Image: {{ imageLine(rows[c.slug]!.image!) }}</span>
+                    <button
+                      type="button"
+                      class="underline hover:text-foreground"
+                      title="Recall leaves exposure and white balance alone, until the button is stored again"
+                      @click="rows[c.slug]!.image = undefined"
+                    >
+                      Clear
+                    </button>
+                  </template>
+                  <span v-else>Image: not saved; storing the button saves exposure and white balance.</span>
                 </div>
               </template>
             </template>

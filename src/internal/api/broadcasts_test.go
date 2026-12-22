@@ -213,3 +213,85 @@ func TestBroadcastCameraKeys(t *testing.T) {
 	c.call("GET", "/broadcasts/"+id, nil, 200, &b)
 	expect(b, map[string]string{"a": "1", "b": "F12", "c": "x"})
 }
+
+// Storing a button saves each camera's exposure and white balance; recall
+// sets them again after the move, for preset and position shots alike.
+func TestButtonImage(t *testing.T) {
+	c := newAPI(t)
+	c.addCamera("a", startEmulator(t))
+	c.addCamera("b", startEmulator(t))
+	var b api.Broadcast
+	c.call("POST", "/broadcasts", map[string]any{"name": "Img", "cameras": []string{"a", "b"}}, 201, &b)
+	id := itoa(b.ID)
+
+	// A shot from before images (none given) leaves exposure alone on recall.
+	var legacy api.Button
+	c.call("POST", "/broadcasts/"+id+"/buttons", map[string]any{"name": "Old", "shots": []map[string]any{
+		{"camera": "a", "pan": 0, "tilt": 0, "zoom": 0}}}, 201, &legacy)
+	c.call("PUT", "/cameras/a/exposure/mode", map[string]any{"mode": "iris"}, 204, nil)
+	var run api.ButtonRun
+	c.call("POST", "/broadcasts/"+id+"/buttons/"+itoa(legacy.ID)+"/recall", nil, 200, &run)
+	var mode struct{ Mode string }
+	c.call("GET", "/cameras/a/exposure/mode", nil, 200, &mode)
+	if mode.Mode != "iris" {
+		t.Fatalf("legacy recall changed exposure to %q", mode.Mode)
+	}
+
+	// a: manual exposure with iris 5, shutter 9, gain 3; b: manual WB, rgain 40.
+	var bt api.Button
+	c.call("POST", "/broadcasts/"+id+"/buttons", map[string]any{"name": "Look", "shots": []map[string]any{
+		{"camera": "a", "pan": 0, "tilt": 0, "zoom": 0}, {"camera": "b", "preset": 2}}}, 201, &bt)
+	bid := itoa(bt.ID)
+	c.call("PUT", "/cameras/a/exposure/mode", map[string]any{"mode": "manual"}, 204, nil)
+	for k, v := range map[string]int{"iris": 5, "shutter": 9, "gain": 3} {
+		c.call("PUT", "/cameras/a/settings/"+k, map[string]any{"value": v}, 204, nil)
+	}
+	c.call("PUT", "/cameras/b/white-balance/mode", map[string]any{"mode": "manual"}, 204, nil)
+	c.call("PUT", "/cameras/b/settings/rgain", map[string]any{"value": 40}, 204, nil)
+	c.call("POST", "/broadcasts/"+id+"/buttons/"+bid+"/store", nil, 200, &run)
+	for _, r := range run.Results {
+		if r.Error != "" {
+			t.Fatalf("store %s: %s", r.Camera, r.Error)
+		}
+	}
+	img := map[string]*api.ShotImage{}
+	for _, sh := range run.Button.Shots {
+		img[sh.Camera] = sh.Image
+	}
+	if ia := img["a"]; ia == nil || *ia.AEMode != "manual" || *ia.Iris != 5 || *ia.Shutter != 9 || *ia.Gain != 3 ||
+		ia.Bright != nil || ia.ExpComp != nil || ia.RGain != nil {
+		t.Fatalf("stored image a: %+v", ia)
+	}
+	if ib := img["b"]; ib == nil || *ib.WBMode != "manual" || *ib.RGain != 40 || *ib.AEMode != "auto" || ib.Iris != nil {
+		t.Fatalf("stored image b: %+v", ib)
+	}
+
+	// Change both, recall: the saved image comes back.
+	c.call("PUT", "/cameras/a/settings/iris", map[string]any{"value": 12}, 204, nil)
+	c.call("PUT", "/cameras/a/exposure/mode", map[string]any{"mode": "auto"}, 204, nil)
+	c.call("PUT", "/cameras/b/white-balance/mode", map[string]any{"mode": "indoor"}, 204, nil)
+	c.call("POST", "/broadcasts/"+id+"/buttons/"+bid+"/recall", nil, 200, &run)
+	for _, r := range run.Results {
+		if r.Error != "" {
+			t.Fatalf("recall %s: %s", r.Camera, r.Error)
+		}
+	}
+	c.call("GET", "/cameras/a/exposure/mode", nil, 200, &mode)
+	var sv api.SettingValue
+	c.call("GET", "/cameras/a/settings/iris", nil, 200, &sv)
+	if mode.Mode != "manual" || sv.Value != 5 {
+		t.Errorf("a after recall: mode %q iris %d", mode.Mode, sv.Value)
+	}
+	c.call("GET", "/cameras/b/white-balance/mode", nil, 200, &mode)
+	c.call("GET", "/cameras/b/settings/rgain", nil, 200, &sv)
+	if mode.Mode != "manual" || sv.Value != 40 {
+		t.Errorf("b after recall: wb %q rgain %d", mode.Mode, sv.Value)
+	}
+
+	// Values without their mode are dropped when saved.
+	c.call("PATCH", "/broadcasts/"+id+"/buttons/"+bid, map[string]any{"name": "Look", "shots": []map[string]any{
+		{"camera": "a", "pan": 0, "tilt": 0, "zoom": 0, "image": map[string]any{"ae_mode": "iris", "iris": 4, "gain": 7}}}}, 200, &bt)
+	if ia := bt.Shots[0].Image; ia == nil || *ia.Iris != 4 || ia.Gain != nil {
+		t.Errorf("trimmed image: %+v", ia)
+	}
+}

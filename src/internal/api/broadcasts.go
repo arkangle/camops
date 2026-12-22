@@ -64,13 +64,14 @@ type Button struct {
 // Shot is what one button does to one camera: recall a preset, or move to a
 // stored pan/tilt/zoom (and optionally focus).
 type Shot struct {
-	Camera    string  `json:"camera" doc:"Camera slug" example:"cam-1"`
-	Preset    *int    `json:"preset,omitempty" minimum:"0" maximum:"254" doc:"Recall this camera preset; omit to use the stored position"`
-	Pan       *int    `json:"pan,omitempty" minimum:"-32768" maximum:"32767"`
-	Tilt      *int    `json:"tilt,omitempty" minimum:"-32768" maximum:"32767"`
-	Zoom      *int    `json:"zoom,omitempty" minimum:"0" maximum:"65535"`
-	FocusMode *string `json:"focus_mode,omitempty" enum:"auto,manual" doc:"Focus mode to set; omit to leave focus alone"`
-	Focus     *int    `json:"focus,omitempty" minimum:"0" maximum:"65535" doc:"Focus position, used with manual focus"`
+	Camera    string     `json:"camera" doc:"Camera slug" example:"cam-1"`
+	Preset    *int       `json:"preset,omitempty" minimum:"0" maximum:"254" doc:"Recall this camera preset; omit to use the stored position"`
+	Pan       *int       `json:"pan,omitempty" minimum:"-32768" maximum:"32767"`
+	Tilt      *int       `json:"tilt,omitempty" minimum:"-32768" maximum:"32767"`
+	Zoom      *int       `json:"zoom,omitempty" minimum:"0" maximum:"65535"`
+	FocusMode *string    `json:"focus_mode,omitempty" enum:"auto,manual" doc:"Focus mode to set; omit to leave focus alone"`
+	Focus     *int       `json:"focus,omitempty" minimum:"0" maximum:"65535" doc:"Focus position, used with manual focus"`
+	Image     *ShotImage `json:"image,omitempty" doc:"Exposure and white balance to set after the move; omit to leave them alone. Storing the button fills it in."`
 }
 
 // BroadcastCreate is the body of POST /broadcasts.
@@ -158,7 +159,7 @@ func switcherID(ctx context.Context, q *db.Queries, id int64) (pgtype.Int8, erro
 
 func toShot(r db.ListBroadcastShotsRow) Shot {
 	sh := Shot{Camera: r.CameraSlug, Preset: ptrInt(r.Preset), Pan: ptrInt(r.Pan), Tilt: ptrInt(r.Tilt),
-		Zoom: ptrInt(r.Zoom), Focus: ptrInt(r.Focus)}
+		Zoom: ptrInt(r.Zoom), Focus: ptrInt(r.Focus), Image: rowShotImage(r)}
 	if r.FocusMode.Valid {
 		m := r.FocusMode.String
 		sh.FocusMode = &m
@@ -309,9 +310,12 @@ func (s *Server) setShots(ctx context.Context, q *db.Queries, broadcastID, butto
 		if sh.Preset == nil && (sh.Pan == nil || sh.Tilt == nil || sh.Zoom == nil) {
 			return huma.Error422UnprocessableEntity("shot for " + sh.Camera + " needs a preset, or pan, tilt and zoom")
 		}
+		img := shotImageRow(trimImage(sh.Image))
 		if err := q.AddButtonShot(ctx, db.AddButtonShotParams{ButtonID: buttonID, CameraID: camID,
 			Preset: ptrInt32(sh.Preset), Pan: ptrInt32(sh.Pan), Tilt: ptrInt32(sh.Tilt), Zoom: ptrInt32(sh.Zoom),
-			FocusMode: toText(sh.FocusMode), Focus: ptrInt32(sh.Focus)}); err != nil {
+			FocusMode: toText(sh.FocusMode), Focus: ptrInt32(sh.Focus),
+			AeMode: img.AeMode, Iris: img.Iris, Shutter: img.Shutter, Gain: img.Gain, Bright: img.Bright,
+			Expcomp: img.Expcomp, WbMode: img.WbMode, Rgain: img.Rgain, Bgain: img.Bgain}); err != nil {
 			return err
 		}
 	}
@@ -341,10 +345,14 @@ func (s *Server) eachShot(ctx context.Context, shots []Shot, fn func(db.Camera, 
 	return results
 }
 
-// recallShot moves one camera to a shot.
+// recallShot moves one camera to a shot, then sets its saved exposure and
+// white balance (if any).
 func (s *Server) recallShot(ctx context.Context, cam db.Camera, sh Shot) error {
 	if sh.Preset != nil {
-		return s.presetRecall(ctx, cam, *sh.Preset)
+		if err := s.presetRecall(ctx, cam, *sh.Preset); err != nil {
+			return err
+		}
+		return s.sendAll(ctx, cam, imageCommands(sh.Image))
 	}
 	cmds := []visca.Command{
 		visca.PanTiltAbsolute(defaultPanSpeed, defaultTiltSpeed, int16(*sh.Pan), int16(*sh.Tilt)),
@@ -360,6 +368,14 @@ func (s *Server) recallShot(ctx context.Context, cam db.Camera, sh Shot) error {
 			cmds = append(cmds, visca.FocusModeCmd(visca.FocusAuto))
 		}
 	}
+	return s.sendAll(ctx, cam, append(cmds, imageCommands(sh.Image)...))
+}
+
+// sendAll sends cmds to a camera in order, stopping at the first refusal.
+func (s *Server) sendAll(ctx context.Context, cam db.Camera, cmds []visca.Command) error {
+	if len(cmds) == 0 {
+		return nil
+	}
 	return s.pool.With(ctx, cam, func(c *visca.Client) error {
 		for _, cmd := range cmds {
 			if err := c.Do(ctx, cmd); err != nil {
@@ -370,11 +386,26 @@ func (s *Server) recallShot(ctx context.Context, cam db.Camera, sh Shot) error {
 	})
 }
 
+// storeShotImage reads a camera's exposure and white balance into its shot.
+func (s *Server) storeShotImage(ctx context.Context, buttonID int64, cam db.Camera) error {
+	var img *ShotImage
+	if err := s.pool.With(ctx, cam, func(c *visca.Client) (err error) { img, err = readShotImage(ctx, c); return err }); err != nil {
+		return err
+	}
+	p := shotImageRow(img)
+	p.ButtonID, p.CameraID = buttonID, cam.ID
+	return s.q.SetShotImage(ctx, p)
+}
+
 // storeShot saves a camera's current state into a shot: a preset shot stores
-// the camera preset; a position shot reads pan/tilt/zoom/focus into the button.
+// the camera preset; a position shot reads pan/tilt/zoom/focus into the
+// button. Both then save the exposure and white balance.
 func (s *Server) storeShot(ctx context.Context, buttonID int64, cam db.Camera, sh Shot) error {
 	if sh.Preset != nil {
-		return s.presetStore(ctx, cam, *sh.Preset)
+		if err := s.presetStore(ctx, cam, *sh.Preset); err != nil {
+			return err
+		}
+		return s.storeShotImage(ctx, buttonID, cam)
 	}
 	var p db.SetShotPositionParams
 	err := s.pool.With(ctx, cam, func(c *visca.Client) error {
@@ -412,7 +443,10 @@ func (s *Server) storeShot(ctx context.Context, buttonID int64, cam db.Camera, s
 	if err != nil {
 		return err
 	}
-	return s.q.SetShotPosition(ctx, p)
+	if err := s.q.SetShotPosition(ctx, p); err != nil {
+		return err
+	}
+	return s.storeShotImage(ctx, buttonID, cam)
 }
 
 func (s *Server) registerBroadcasts(api huma.API) {

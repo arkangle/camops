@@ -64,9 +64,16 @@ ORDER BY s.button_id, s.id;
 DELETE FROM button_shots WHERE button_id = $1;
 
 -- name: AddButtonShot :exec
-INSERT INTO button_shots (button_id, camera_id, preset, pan, tilt, zoom, focus_mode, focus)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
+INSERT INTO button_shots (button_id, camera_id, preset, pan, tilt, zoom, focus_mode, focus,
+  ae_mode, iris, shutter, gain, bright, expcomp, wb_mode, rgain, bgain)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17);
 
 -- name: SetShotPosition :exec
 UPDATE button_shots SET pan = $3, tilt = $4, zoom = $5, focus_mode = $6, focus = $7
+WHERE button_id = $1 AND camera_id = $2;
+
+-- name: SetShotImage :exec
+-- Replaces a shot's saved exposure and white balance (NULLs leave them alone on recall).
+UPDATE button_shots SET ae_mode = $3, iris = $4, shutter = $5, gain = $6, bright = $7, expcomp = $8,
+  wb_mode = $9, rgain = $10, bgain = $11
 WHERE button_id = $1 AND camera_id = $2;

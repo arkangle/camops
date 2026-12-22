@@ -35,6 +35,11 @@ const cameraRows: Row[] = [
     action: 'Next white balance mode',
     note: 'Auto → Indoor → Outdoor → One-Push → ATW → Manual, then back to Auto. Lower case only.',
   },
+  {
+    keys: ['Ctrl+=', 'Ctrl+-'],
+    action: 'Next / previous -/+ choice',
+    note: 'Ctrl+= steps the "-/+ keys" dropdown forward (Zoom → Focus → Iris → … → B Gain → Zoom), Ctrl+- back; Ctrl++ and Ctrl+_ too. Replaces the browser\'s page zoom on these pages (Ctrl+0 still resets it). A held move stops. Works with Protect? on, since it changes no camera.',
+  },
 ]
 
 const switcherRows: Row[] = [
@@ -130,11 +135,11 @@ const broadcasts = computed(() =>
         </TableBody>
       </Table>
       <p class="muted text-xs">
-        Keys are ignored while typing in a field, in a dialog, or with Ctrl, Alt or Meta held.
+        Keys are ignored while typing in a field, in a dialog, or with Ctrl, Alt or Meta held (apart from Ctrl+= and Ctrl+-).
       </p>
       <p class="muted text-xs">
         With <span class="font-medium text-foreground">Protect?</span> ticked (Buttons card), while the active camera
-        is live on the switcher, the camera keys (arrows, - =, f, e, w) do nothing and its controls are disabled; a
+        is live on the switcher, the camera keys (arrows, - +, f, e, w; not Ctrl+= or Ctrl+-) do nothing and its controls are disabled; a
         move already running stops. Camera select keys and c, a, p still work. Button presses on the live camera wait
         until it's off program.
       </p>

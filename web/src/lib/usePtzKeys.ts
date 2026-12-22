@@ -6,7 +6,7 @@ import { useHold } from '@/lib/useHold'
 import { focusToggle } from '@/lib/focusMode'
 import { cycleExposure, cycleWhiteBalance } from '@/lib/imageModes'
 import { focusSpeed, panSpeed, tiltSpeed, zoomSpeed } from '@/lib/ptzSpeed'
-import { isStepped, plusMinusTarget, settingStepped, type SteppedTarget } from '@/lib/plusMinus'
+import { cyclePlusMinus, isStepped, plusMinusTarget, settingStepped, type SteppedTarget } from '@/lib/plusMinus'
 import type { Direction } from '@/types'
 
 const panKeys: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
@@ -32,10 +32,11 @@ export const ignored = (e: KeyboardEvent) =>
  * or focus (in/far, out/near), or press to step a setting (iris, shutter, gain, bright, expcomp, rgain, bgain) up/down
  * (holding repeats the step). One move at a time.
  * f toggles focus between auto and manual (manual holds focus where it is);
- * e and w step through the exposure and white balance modes.
+ * e and w step through the exposure and white balance modes; Ctrl+= (Ctrl+-)
+ * moves the -/+ target to the next (previous) choice.
  * Works anywhere on the page, including on a focused tab (whose own arrow-key
  * navigation it takes over). Keys with Ctrl, Alt or Meta are left to the
- * browser (Ctrl+- still zooms the page). If slug changes while a key is held,
+ * browser, except Ctrl+= and Ctrl+-. If slug changes while a key is held,
  * the move stops on the camera it started on.
  */
 export function usePtzKeys(
@@ -80,6 +81,16 @@ export function usePtzKeys(
       const pan = panKeys[e.key]
       const dir = plusMinusKeys[e.key]
       const modeKey = modeKeys[e.key]
+      // Ctrl+= / Ctrl+- pick the next / previous -/+ target, in place of the
+      // browser's page zoom (Ctrl+0 still resets it). Only a page choice, not a
+      // camera command, so Protect? doesn't block it; a held move stops.
+      if (dir && e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (ignored(e)) return
+        e.preventDefault()
+        e.stopPropagation()
+        if (!e.repeat) cyclePlusMinus(dir === 'up' ? 1 : -1)
+        return
+      }
       if ((!pan && !dir && !modeKey) || e.ctrlKey || e.metaKey || e.altKey || ignored(e)) return
       e.preventDefault()
       e.stopPropagation() // e.g. a focused tab would move to the next tab

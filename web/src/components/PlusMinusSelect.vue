@@ -3,7 +3,7 @@
 import { NativeSelect } from '@arkangle/govue-web/ui/native-select'
 import { plusMinusTarget, plusMinusTargets } from '@/lib/plusMinus'
 
-const label = '-/+ keys'
+const label = '-/+ Keys'
 </script>
 
 <template>

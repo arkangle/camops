@@ -24,6 +24,13 @@ export const isStepped = (t: PlusMinusTarget): t is SteppedTarget => stepped.inc
 /** What the - / + keys drive. Per browser, remembered across reloads. */
 export const plusMinusTarget = useLocalStorage<PlusMinusTarget>('camops.plusMinusTarget', 'zoom')
 
+/** Moves plusMinusTarget to the next choice (by = -1: the previous one), wrapping round. */
+export function cyclePlusMinus(by: 1 | -1 = 1) {
+  const n = plusMinusTargets.length
+  const i = plusMinusTargets.findIndex((t) => t.value === plusMinusTarget.value) // -1 if unknown: k goes to Zoom
+  plusMinusTarget.value = plusMinusTargets[(((i < 0 ? (by > 0 ? -1 : 0) : i) + by) % n + n) % n].value
+}
+
 /**
  * Told after a key steps a setting, so a Settings list showing that camera
  * (the same api object) can re-read it.

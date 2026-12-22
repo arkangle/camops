@@ -186,6 +186,47 @@ func nibbles(v uint16, n int) []byte {
 	return out
 }
 
+// settingUsable reports whether a setting can be changed in the current
+// modes, as on a Sony-style camera: iris in Manual or Iris Priority, shutter in
+// Manual or Shutter Priority, gain in Manual, bright in Bright, exposure
+// compensation in any automatic mode, and the red/blue gains with manual white
+// balance. Otherwise the camera sets the value itself.
+func (c *Camera) settingUsable(s visca.Setting) bool {
+	switch s {
+	case visca.SettingIris:
+		return c.ae == visca.AEManual || c.ae == visca.AEIrisPriority
+	case visca.SettingShutter:
+		return c.ae == visca.AEManual || c.ae == visca.AEShutterPriority
+	case visca.SettingGain:
+		return c.ae == visca.AEManual
+	case visca.SettingBright:
+		return c.ae == visca.AEBright
+	case visca.SettingExpComp:
+		return c.ae != visca.AEManual
+	case visca.SettingRGain, visca.SettingBGain:
+		return c.wb == visca.WBManual
+	}
+	return true
+}
+
+// applySetting resets, steps or sets a setting value.
+func (c *Camera) applySetting(r visca.Request) {
+	switch r.Op {
+	case visca.OpSettingReset:
+		c.settings[r.Setting] = defaultSettings[r.Setting]
+	case visca.OpSettingUp:
+		if v := c.settings[r.Setting]; v < 0xFF {
+			c.settings[r.Setting] = v + 1
+		}
+	case visca.OpSettingDown:
+		if v := c.settings[r.Setting]; v > 0 {
+			c.settings[r.Setting] = v - 1
+		}
+	case visca.OpSettingDirect:
+		c.settings[r.Setting] = r.Value
+	}
+}
+
 // Apply executes a decoded request. For inquiries it returns the reply data;
 // a non-zero ErrorCode means the camera rejects the request.
 func (c *Camera) Apply(r visca.Request) ([]byte, visca.ErrorCode) {
@@ -248,18 +289,11 @@ func (c *Camera) Apply(r visca.Request) ([]byte, visca.ErrorCode) {
 		}
 	case visca.OpAEMode:
 		c.ae = r.AE
-	case visca.OpSettingReset:
-		c.settings[r.Setting] = defaultSettings[r.Setting]
-	case visca.OpSettingUp:
-		if v := c.settings[r.Setting]; v < 0xFF {
-			c.settings[r.Setting] = v + 1
+	case visca.OpSettingReset, visca.OpSettingUp, visca.OpSettingDown, visca.OpSettingDirect:
+		if !c.settingUsable(r.Setting) {
+			return nil, visca.ErrCodeNotExecutable // the exposure / white balance mode sets it
 		}
-	case visca.OpSettingDown:
-		if v := c.settings[r.Setting]; v > 0 {
-			c.settings[r.Setting] = v - 1
-		}
-	case visca.OpSettingDirect:
-		c.settings[r.Setting] = r.Value
+		c.applySetting(r)
 	case visca.OpExpComp:
 		c.expComp = r.OnOff
 	case visca.OpBacklight:

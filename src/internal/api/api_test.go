@@ -283,6 +283,9 @@ func TestControl(t *testing.T) {
 
 	// Setting an absolute value reads the setting name from the path (it was
 	// once lost, giving `invalid value ""`).
+	// Gain is the camera's own in auto exposure: refused until manual.
+	c.call("PUT", "/cameras/emu/settings/gain", map[string]any{"value": 5}, 409, nil)
+	c.call("PUT", "/cameras/emu/exposure/mode", map[string]any{"mode": "manual"}, 204, nil)
 	c.call("PUT", "/cameras/emu/settings/gain", map[string]any{"value": 5}, 204, nil)
 	var sv api.SettingValue
 	c.call("GET", "/cameras/emu/settings/gain", nil, 200, &sv)

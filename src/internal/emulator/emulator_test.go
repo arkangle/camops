@@ -90,6 +90,7 @@ func TestPositionsAndPresets(t *testing.T) {
 		if m, _ := c.WBMode(ctx); m != visca.WBOutdoor {
 			t.Fatalf("wb %v", m)
 		}
+		must(visca.AEModeCmd(visca.AEIrisPriority))
 		must(visca.SettingDirect(visca.SettingIris, 0x0F))
 		must(visca.SettingUp(visca.SettingIris))
 		if v, _ := c.SettingValue(ctx, visca.SettingIris); v != 0x10 {
@@ -154,6 +155,45 @@ func TestFocusRequiresManual(t *testing.T) {
 	}
 	if f, _ := c.FocusPosition(ctx); f != 0x100 {
 		t.Fatalf("focus %X", f)
+	}
+}
+
+func TestSettingsNeedMatchingMode(t *testing.T) {
+	_, _, c := startEmu(t, visca.FramingIP)
+	ctx := context.Background()
+	try := func(mode visca.AEMode, s visca.Setting, ok bool) {
+		t.Helper()
+		if err := c.Do(ctx, visca.AEModeCmd(mode)); err != nil {
+			t.Fatal(err)
+		}
+		err := c.Do(ctx, visca.SettingDirect(s, 0x05))
+		if ok != (err == nil) {
+			t.Errorf("%v in %v: err %v, want ok=%v", s, mode, err, ok)
+		}
+	}
+	try(visca.AEFullAuto, visca.SettingIris, false)
+	try(visca.AEShutterPriority, visca.SettingIris, false)
+	try(visca.AEIrisPriority, visca.SettingIris, true)
+	try(visca.AEManual, visca.SettingIris, true)
+	try(visca.AEFullAuto, visca.SettingShutter, false)
+	try(visca.AEShutterPriority, visca.SettingShutter, true)
+	try(visca.AEIrisPriority, visca.SettingShutter, false)
+	try(visca.AEIrisPriority, visca.SettingGain, false)
+	try(visca.AEManual, visca.SettingGain, true)
+	try(visca.AEFullAuto, visca.SettingBright, false)
+	try(visca.AEBright, visca.SettingBright, true)
+	try(visca.AEFullAuto, visca.SettingExpComp, true)
+	try(visca.AEManual, visca.SettingExpComp, false)
+
+	// Red and blue gain need manual white balance.
+	if err := c.Do(ctx, visca.SettingUp(visca.SettingRGain)); err == nil {
+		t.Error("rgain up in auto white balance: expected an error")
+	}
+	if err := c.Do(ctx, visca.WBModeCmd(visca.WBManual)); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Do(ctx, visca.SettingUp(visca.SettingRGain)); err != nil {
+		t.Errorf("rgain up in manual white balance: %v", err)
 	}
 }
 

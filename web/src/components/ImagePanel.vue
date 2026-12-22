@@ -32,7 +32,7 @@ const settingInfo: Record<SettingName, string> = {
   shutter: 'manual / shutter priority',
   gain: 'manual',
   bright: 'bright mode',
-  expcomp: 'exposure compensation on',
+  expcomp: 'not manual; takes effect with exposure compensation on',
   rgain: 'manual white balance',
   bgain: 'manual white balance',
 }

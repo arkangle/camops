@@ -15,6 +15,8 @@ const panKeys: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', A
 const plusMinusKeys: Record<string, 'up' | 'down'> = { '=': 'up', '+': 'up', '-': 'down', _: 'down' }
 // f toggles auto / manual focus; e and w step to the next exposure / white
 // balance mode. Lower case only, so F, E and W (Shift or Caps Lock) are free.
+// Page Down / Page Up step the -/+ target forward / back; Home picks Zoom.
+const targetKeys: Record<string, 1 | -1 | 'home'> = { PageDown: 1, PageUp: -1, Home: 'home' }
 const modeKeys: Record<string, (cmd: Command, api: CameraApi) => Promise<unknown>> = {
   f: focusToggle,
   e: cycleExposure,
@@ -26,21 +28,17 @@ export const ignored = (e: KeyboardEvent) =>
   (e.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable], [role="slider"], [role="dialog"]') !=
   null
 
-// Keypad digits recall presets (usePresetKeys), Num Lock on or off, so the
-// keypad's arrows (Num Lock off) don't pan. Its - and + still drive -/+.
-const numpadDigit = /^Numpad[0-9]$/
-
 /**
  * Keyboard control for a page's camera: hold an arrow key to pan/tilt; release
  * to stop. = (or +) and - (or _) drive what plusMinusTarget picks: hold to zoom
  * or focus (in/far, out/near), or press to step a setting (iris, shutter, gain, bright, expcomp, rgain, bgain) up/down
  * (holding repeats the step). One move at a time.
  * f toggles focus between auto and manual (manual holds focus where it is);
- * e and w step through the exposure and white balance modes; Ctrl+= (Ctrl+-)
- * moves the -/+ target to the next (previous) choice.
+ * e and w step through the exposure and white balance modes; Page Down
+ * (Page Up) moves the -/+ target to the next (previous) choice, Home to Zoom.
  * Works anywhere on the page, including on a focused tab (whose own arrow-key
  * navigation it takes over). Keys with Ctrl, Alt or Meta are left to the
- * browser, except Ctrl+= and Ctrl+-. If slug changes while a key is held,
+ * browser. If slug changes while a key is held,
  * the move stops on the camera it started on.
  */
 export function usePtzKeys(
@@ -82,18 +80,20 @@ export function usePtzKeys(
     window,
     'keydown',
     (e: KeyboardEvent) => {
-      if (numpadDigit.test(e.code)) return
       const pan = panKeys[e.key]
       const dir = plusMinusKeys[e.key]
       const modeKey = modeKeys[e.key]
-      // Ctrl+= / Ctrl+- pick the next / previous -/+ target, in place of the
-      // browser's page zoom (Ctrl+0 still resets it). Only a page choice, not a
-      // camera command, so Protect? doesn't block it; a held move stops.
-      if (dir && e.ctrlKey && !e.metaKey && !e.altKey) {
-        if (ignored(e)) return
+      // Page Down / Page Up pick the next / previous -/+ target and Home goes
+      // back to Zoom, in place of scrolling. Only a page choice, not a camera
+      // command, so Protect? doesn't block it; a held move stops.
+      const pick = targetKeys[e.key]
+      if (pick) {
+        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || ignored(e)) return
         e.preventDefault()
         e.stopPropagation()
-        if (!e.repeat) cyclePlusMinus(dir === 'up' ? 1 : -1)
+        if (e.repeat) return
+        if (pick === 'home') plusMinusTarget.value = 'zoom'
+        else cyclePlusMinus(pick)
         return
       }
       if ((!pan && !dir && !modeKey) || e.ctrlKey || e.metaKey || e.altKey || ignored(e)) return

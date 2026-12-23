@@ -8,7 +8,7 @@ import { LONG_PRESS_MS, LONG_PRESS_SHOW_MS } from '@/lib/useLongPress'
 import { confirmChanges } from '@/lib/confirmSetting'
 import { ignored } from '@/lib/usePtzKeys'
 
-/** Keypad 1–9 by physical key, so they work with Num Lock on or off. */
+/** Keypad 1–9 by physical key (not the top-row digits); only with Num Lock on. */
 const numpadKey = /^Numpad([1-9])$/
 
 /** The preset whose keypad key is held long enough to show hold feedback. */
@@ -54,8 +54,8 @@ export function cameraPresetActions(api: Ref<CameraApi>, cmd: Command): PresetAc
 
 /**
  * Keypad 1–9 on the page's camera (slug): a tap runs actions.recall, holding
- * LONG_PRESS_MS runs actions.store instead. Matched by physical key, so Num
- * Lock on or off; not with Shift, Ctrl, Alt or Meta, nor while typing.
+ * LONG_PRESS_MS runs actions.store instead. Only with Num Lock on; not with
+ * Shift, Ctrl, Alt or Meta, nor while typing.
  */
 export function usePresetKeys(slug: Ref<string>, actions: PresetActions) {
   let held: { code: string; slug: string; n: number } | null = null
@@ -74,8 +74,9 @@ export function usePresetKeys(slug: Ref<string>, actions: PresetActions) {
     'keydown',
     (e: KeyboardEvent) => {
       const m = numpadKey.exec(e.code)
-      if (!m || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || ignored(e)) return
-      // Taken whatever happens, so with Num Lock off keypad 2/4/6/8 don't pan.
+      // Num Lock off leaves the keypad as arrows, Home, End… (2/4/6/8 pan).
+      if (!m || !e.getModifierState('NumLock')) return
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || ignored(e)) return
       e.preventDefault()
       e.stopPropagation()
       if (e.repeat || held || !slug.value) return

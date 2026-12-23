@@ -36,14 +36,14 @@ const cameraRows: Row[] = [
     note: 'Auto → Indoor → Outdoor → One-Push → ATW → Manual, then back to Auto. Lower case only.',
   },
   {
-    keys: ['Ctrl+=', 'Ctrl+-'],
-    action: 'Next / previous -/+ choice',
-    note: 'Ctrl+= steps the "-/+ keys" dropdown forward (Zoom → Focus → Iris → … → B Gain → Zoom), Ctrl+- back; Ctrl++ and Ctrl+_ too. Replaces the browser\'s page zoom on these pages (Ctrl+0 still resets it). A held move stops. Works with Protect? on, since it changes no camera.',
+    keys: ['Page Down', 'Page Up', 'Home'],
+    action: 'Next / previous -/+ choice; Zoom',
+    note: 'Page Down steps the "-/+ keys" dropdown forward (Zoom → Focus → Iris → … → B Gain → Zoom), Page Up back, and Home goes straight to Zoom. In place of scrolling the page. With Num Lock off, keypad 3, 9 and 7 are these keys. Not with Shift, Ctrl, Alt or Meta. A held move stops. Works with Protect? on, since it changes no camera.',
   },
   {
     keys: ['Keypad 1–9'],
     action: 'Recall / store a preset',
-    note: 'Tap to recall that preset; with 9 preset buttons (Settings) they are laid out like the keypad, 7 8 9 on top. Hold 2s to store the current position there instead (asking first if Confirm? is ticked). Keypad only, with Num Lock on or off: with it off, keypad 2/4/6/8 recall presets rather than pan. Not with Shift. On a broadcast they work the active camera\'s preset buttons in the Buttons card, so with Protect? a recall on the live camera waits until it\'s off program, like a click.',
+    note: 'Tap to recall that preset; with 9 preset buttons (Settings) they are laid out like the keypad, 7 8 9 on top. Hold 2s to store the current position there instead (asking first if Confirm? is ticked). Keypad only, and only with Num Lock on: with it off the keypad keys are arrows (2/4/6/8 pan and tilt) and do nothing else. Not with Shift. On a broadcast they work the active camera\'s preset buttons in the Buttons card, so with Protect? a recall on the live camera waits until it\'s off program, like a click.',
   },
 ]
 
@@ -140,11 +140,11 @@ const broadcasts = computed(() =>
         </TableBody>
       </Table>
       <p class="muted text-xs">
-        Keys are ignored while typing in a field, in a dialog, or with Ctrl, Alt or Meta held (apart from Ctrl+= and Ctrl+-).
+        Keys are ignored while typing in a field, in a dialog, or with Ctrl, Alt or Meta held.
       </p>
       <p class="muted text-xs">
         With <span class="font-medium text-foreground">Protect?</span> ticked (Buttons card), while the active camera
-        is live on the switcher, the camera keys (arrows, - +, f, e, w; not Ctrl+= or Ctrl+-) do nothing and its controls are disabled; a
+        is live on the switcher, the camera keys (arrows, - +, f, e, w; not Page Up, Page Down or Home) do nothing and its controls are disabled; a
         move already running stops. Camera select keys and c, a, p still work. Button presses (and keypad preset recalls) on the live camera wait
         until it's off program. "Live" comes from the switcher state, read at the Switcher Auto-Refresh Rate; a cut made
         in camops counts at once, but one made on the switcher itself is only seen at the next read (or Refresh).

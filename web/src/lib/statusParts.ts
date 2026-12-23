@@ -82,6 +82,26 @@ export function mergeParts(old: Status, parts: StatusPart[], results: PromiseSet
   return next
 }
 
+/**
+ * Merges a server-read Status that covers the tile parts (a button recall's
+ * result) into a cached one: each part takes the new values, or null with its
+ * reason when the camera wouldn't report it.
+ */
+export function mergeTileStatus(old: Status, st: Status): Status {
+  const next: Status = { ...old }
+  const unavailable = { ...old.unavailable }
+  for (const part of ptzfParts) {
+    const { fields, key } = partFields[part]
+    // /status names focus mode and position separately; the tile part is one.
+    const reason = st.unavailable?.[key] ?? (part === 'focus' ? st.unavailable?.focus_mode : undefined)
+    for (const f of fields) (next as unknown as Record<string, unknown>)[f] = st[f] ?? null
+    if (reason) unavailable[key] = reason
+    else delete unavailable[key]
+  }
+  next.unavailable = Object.keys(unavailable).length ? unavailable : undefined
+  return next
+}
+
 /** Reads only the given parts (in parallel); throws if every read fails. */
 export async function readStatusParts(api: CameraApi, parts: StatusPart[], base: Status = emptyStatus): Promise<Status> {
   const results = await Promise.allSettled(parts.map((p) => readPart(api, p)))

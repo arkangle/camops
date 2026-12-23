@@ -81,12 +81,19 @@ const busy = ref<string | null>(null)
 const failures = ref<{ camera: string; error?: string }[]>([])
 const error = ref<unknown>(null)
 
-function afterRun(bt: BroadcastButton, run: ButtonRun | undefined) {
+function afterRun(bt: BroadcastButton, run: ButtonRun | undefined, action: 'recall' | 'store') {
   failures.value = run?.results.filter((r) => r.error) ?? []
-  // Re-read what the shots could have moved, and the preset records they touched.
+  // A store only reads the cameras (or saves their presets): nothing moved,
+  // so nothing to re-read. A recalled position shot comes back with the
+  // camera's tile state: use it. Anything else (preset shots, still moving;
+  // failures) is re-read. Either way the preset records the shots touched are.
+  const states = new Map(run?.results.flatMap((r) => (r.status ? [[r.camera, r.status] as const] : [])))
   for (const sh of bt.shots) {
-    live.request(sh.camera, cameraApi(sh.camera), ptzfParts)
     if (sh.preset != null) queryClient.invalidateQueries({ queryKey: presetsKey(sh.camera) })
+    if (action === 'store') continue
+    const st = states.get(sh.camera)
+    if (st) void live.apply(sh.camera, st)
+    else if (!run || run.results.some((r) => r.camera === sh.camera)) live.request(sh.camera, cameraApi(sh.camera), ptzfParts)
   }
 }
 
@@ -143,7 +150,7 @@ async function runRecall(bt: BroadcastButton, cameras?: string[]) {
   busy.value = keyOf(bt)
   error.value = null
   try {
-    afterRun(bt, await recallButton(props.broadcast.id, bt.id, cameras))
+    afterRun(bt, await recallButton(props.broadcast.id, bt.id, cameras), 'recall')
   } catch (err) {
     error.value = err
   } finally {
@@ -192,7 +199,7 @@ async function store(bt: BroadcastButton) {
     queryClient.setQueryData<Broadcast>(broadcastKey.value, (b) =>
       b ? { ...b, buttons: b.buttons.map((x) => (x.id === bt.id ? run.button : x)) } : b,
     )
-    afterRun(bt, run)
+    afterRun(bt, run, 'store')
   } catch (err) {
     error.value = err
   } finally {

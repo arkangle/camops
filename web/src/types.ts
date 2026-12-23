@@ -154,7 +154,8 @@ export interface ButtonBody {
 
 export interface ButtonRun {
   button: BroadcastButton
-  results: { camera: string; error?: string }[]
+  /** status: on recall of a stored-position shot, the camera's tile state just after the move (see ptzfParts). */
+  results: { camera: string; error?: string; status?: Status }[]
 }
 
 // ---- ATEM switcher ---------------------------------------------------------------

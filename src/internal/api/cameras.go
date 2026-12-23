@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -213,101 +214,112 @@ type Status struct {
 
 func (s *Server) status(ctx context.Context, in *SlugInput) (*struct{ Body Status }, error) {
 	var st Status
-	err := s.with(ctx, in.Slug, "", func(c *visca.Client) error {
-		// A VISCA error reply means the camera doesn't support that inquiry:
-		// note it and carry on. Anything else (timeout, network) aborts.
-		try := func(name string, fn func() error) error {
-			err := fn()
-			var ve *visca.Error
-			if errors.As(err, &ve) {
-				if st.Unavailable == nil {
-					st.Unavailable = map[string]string{}
-				}
-				st.Unavailable[name] = ve.Code.String()
-				return nil
-			}
-			return err
-		}
-		// Each step assigns its field only when the read succeeds, so refused
-		// values stay null.
-		str := func(v interface{ String() string }) *string { s := v.String(); return &s }
-		steps := []struct {
-			name string
-			fn   func() error
-		}{
-			{"power", func() error {
-				v, err := c.PowerStatus(ctx)
-				if err == nil {
-					st.Power = str(v)
-				}
-				return err
-			}},
-			{"zoom", func() error {
-				v, err := c.ZoomPosition(ctx)
-				if err == nil {
-					st.Zoom = &v
-				}
-				return err
-			}},
-			{"focus_mode", func() error {
-				v, err := c.FocusMode(ctx)
-				if err == nil {
-					st.FocusMode = str(v)
-				}
-				return err
-			}},
-			{"focus", func() error {
-				v, err := c.FocusPosition(ctx)
-				if err == nil {
-					st.Focus = &v
-				}
-				return err
-			}},
-			{"pantilt", func() error {
-				p, t, err := c.PanTiltPosition(ctx)
-				if err == nil {
-					st.Pan, st.Tilt = &p, &t
-				}
-				return err
-			}},
-			{"wb_mode", func() error {
-				v, err := c.WBMode(ctx)
-				if err == nil {
-					st.WBMode = str(v)
-				}
-				return err
-			}},
-			{"ae_mode", func() error {
-				v, err := c.AEMode(ctx)
-				if err == nil {
-					st.AEMode = str(v)
-				}
-				return err
-			}},
-			{"mirror", func() error {
-				v, err := c.Mirror(ctx)
-				if err == nil {
-					st.Mirror = str(v)
-				}
-				return err
-			}},
-			{"flip", func() error {
-				v, err := c.Flip(ctx)
-				if err == nil {
-					st.Flip = str(v)
-				}
-				return err
-			}},
-		}
-		for _, step := range steps {
-			if err := try(step.name, step.fn); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	err := s.with(ctx, in.Slug, "", func(c *visca.Client) (err error) { st, err = readStatus(ctx, c); return err })
 	if err != nil {
 		return nil, err
 	}
 	return &struct{ Body Status }{st}, nil
+}
+
+// tileStatus is what a broadcast tile shows: the Status parts a recall can change.
+var tileStatus = []string{"zoom", "focus_mode", "focus", "pantilt", "wb_mode", "ae_mode"}
+
+// readStatus reads a camera's live state on an open client: every part, or
+// only the named ones. A VISCA error reply means the camera doesn't support
+// that inquiry: it is noted in Unavailable and the rest carry on. Anything
+// else (timeout, network) aborts.
+func readStatus(ctx context.Context, c *visca.Client, only ...string) (Status, error) {
+	var st Status
+	try := func(name string, fn func() error) error {
+		err := fn()
+		var ve *visca.Error
+		if errors.As(err, &ve) {
+			if st.Unavailable == nil {
+				st.Unavailable = map[string]string{}
+			}
+			st.Unavailable[name] = ve.Code.String()
+			return nil
+		}
+		return err
+	}
+	// Each step assigns its field only when the read succeeds, so refused
+	// values stay null.
+	str := func(v interface{ String() string }) *string { s := v.String(); return &s }
+	all := []struct {
+		name string
+		fn   func() error
+	}{
+		{"power", func() error {
+			v, err := c.PowerStatus(ctx)
+			if err == nil {
+				st.Power = str(v)
+			}
+			return err
+		}},
+		{"zoom", func() error {
+			v, err := c.ZoomPosition(ctx)
+			if err == nil {
+				st.Zoom = &v
+			}
+			return err
+		}},
+		{"focus_mode", func() error {
+			v, err := c.FocusMode(ctx)
+			if err == nil {
+				st.FocusMode = str(v)
+			}
+			return err
+		}},
+		{"focus", func() error {
+			v, err := c.FocusPosition(ctx)
+			if err == nil {
+				st.Focus = &v
+			}
+			return err
+		}},
+		{"pantilt", func() error {
+			p, t, err := c.PanTiltPosition(ctx)
+			if err == nil {
+				st.Pan, st.Tilt = &p, &t
+			}
+			return err
+		}},
+		{"wb_mode", func() error {
+			v, err := c.WBMode(ctx)
+			if err == nil {
+				st.WBMode = str(v)
+			}
+			return err
+		}},
+		{"ae_mode", func() error {
+			v, err := c.AEMode(ctx)
+			if err == nil {
+				st.AEMode = str(v)
+			}
+			return err
+		}},
+		{"mirror", func() error {
+			v, err := c.Mirror(ctx)
+			if err == nil {
+				st.Mirror = str(v)
+			}
+			return err
+		}},
+		{"flip", func() error {
+			v, err := c.Flip(ctx)
+			if err == nil {
+				st.Flip = str(v)
+			}
+			return err
+		}},
+	}
+	for _, step := range all {
+		if len(only) > 0 && !slices.Contains(only, step.name) {
+			continue
+		}
+		if err := try(step.name, step.fn); err != nil {
+			return st, err
+		}
+	}
+	return st, nil
 }

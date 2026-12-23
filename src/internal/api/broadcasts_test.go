@@ -101,6 +101,18 @@ func TestBroadcasts(t *testing.T) {
 		if r.Error != "" {
 			t.Fatalf("recall %s: %s", r.Camera, r.Error)
 		}
+		// The position shot (a) returns its tile state; the preset shot (b) doesn't.
+		switch st := r.Status; r.Camera {
+		case "a":
+			if st == nil || st.Pan == nil || *st.Pan != -300 || *st.Tilt != 120 || *st.Zoom != 5000 ||
+				st.AEMode == nil || st.WBMode == nil || st.FocusMode == nil || st.Power != nil || st.Mirror != nil {
+				t.Errorf("a recall status: %+v", st)
+			}
+		case "b":
+			if st != nil {
+				t.Errorf("b (preset) recall status: %+v", st)
+			}
+		}
 	}
 	var pt api.PanTiltPosition
 	c.call("GET", "/cameras/a/pantilt", nil, 200, &pt)

@@ -1,7 +1,7 @@
 import { ref, type Ref } from 'vue'
 import { useQueryClient, type QueryFilters } from '@tanstack/vue-query'
 import type { CameraApi } from '@/lib/api'
-import { mergeParts, readPart, type StatusPart } from '@/lib/statusParts'
+import { emptyStatus, mergeParts, mergeTileStatus, readPart, type StatusPart } from '@/lib/statusParts'
 import type { Status } from '@/types'
 
 /** Full live status of a camera (GET /status), as the camera page polls it. */
@@ -61,7 +61,20 @@ export function useLiveRefresh() {
     }
   }
 
-  return { request }
+  /**
+   * Puts tile state the server already read (a button recall's result) into
+   * the camera's live-status caches, in place of re-reading it. Waits for a
+   * read already in flight, which started earlier and would overwrite it.
+   */
+  async function apply(slug: string, st: Status) {
+    const filters = liveFilters(slug)
+    while (queryClient.isFetching(filters) > 0) {
+      await queryClient.refetchQueries({ ...filters, type: 'active' }, { cancelRefetch: false })
+    }
+    queryClient.setQueriesData<Status>(filters, (old) => mergeTileStatus(old ?? emptyStatus, st))
+  }
+
+  return { request, apply }
 }
 
 /**

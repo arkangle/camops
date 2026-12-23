@@ -100,8 +100,9 @@ type ButtonBody struct {
 
 // ShotResult reports one camera's outcome of a recall or store.
 type ShotResult struct {
-	Camera string `json:"camera"`
-	Error  string `json:"error,omitempty"`
+	Camera string  `json:"camera"`
+	Error  string  `json:"error,omitempty"`
+	Status *Status `json:"status,omitempty" doc:"On recall of a stored-position shot: the camera's tile state (pan, tilt, zoom, focus, exposure and white balance modes), read right after the move was acknowledged. Omitted for preset shots, whose move is still running, and if the read failed."`
 }
 
 // ButtonRun is the response of recall and store.
@@ -324,7 +325,7 @@ func (s *Server) setShots(ctx context.Context, q *db.Queries, broadcastID, butto
 
 // eachShot runs fn for every shot concurrently (one camera each) and collects
 // the per-camera outcome.
-func (s *Server) eachShot(ctx context.Context, shots []Shot, fn func(db.Camera, Shot) error) []ShotResult {
+func (s *Server) eachShot(ctx context.Context, shots []Shot, fn func(db.Camera, Shot, *ShotResult) error) []ShotResult {
 	results := make([]ShotResult, len(shots))
 	var wg sync.WaitGroup
 	for i, sh := range shots {
@@ -334,7 +335,7 @@ func (s *Server) eachShot(ctx context.Context, shots []Shot, fn func(db.Camera, 
 			results[i].Camera = sh.Camera
 			cam, err := s.camera(ctx, sh.Camera)
 			if err == nil {
-				err = fn(cam, sh)
+				err = fn(cam, sh, &results[i])
 			}
 			if err != nil {
 				results[i].Error = httpError(err, "").Error()
@@ -346,8 +347,9 @@ func (s *Server) eachShot(ctx context.Context, shots []Shot, fn func(db.Camera, 
 }
 
 // recallShot moves one camera to a shot, then sets its saved exposure and
-// white balance (if any).
-func (s *Server) recallShot(ctx context.Context, cam db.Camera, sh Shot) error {
+// white balance (if any). For a position shot it then reads the camera's tile
+// state into res, so the page needn't read it again.
+func (s *Server) recallShot(ctx context.Context, cam db.Camera, sh Shot, res *ShotResult) error {
 	if sh.Preset != nil {
 		if err := s.presetRecall(ctx, cam, *sh.Preset); err != nil {
 			return err
@@ -368,7 +370,17 @@ func (s *Server) recallShot(ctx context.Context, cam db.Camera, sh Shot) error {
 			cmds = append(cmds, visca.FocusModeCmd(visca.FocusAuto))
 		}
 	}
-	return s.sendAll(ctx, cam, append(cmds, imageCommands(sh.Image)...))
+	cmds = append(cmds, imageCommands(sh.Image)...)
+	return s.pool.With(ctx, cam, func(c *visca.Client) error {
+		if err := doAll(ctx, c, cmds); err != nil {
+			return err
+		}
+		// The move is done; a failed read only leaves the status out.
+		if st, err := readStatus(ctx, c, tileStatus...); err == nil {
+			res.Status = &st
+		}
+		return nil
+	})
 }
 
 // sendAll sends cmds to a camera in order, stopping at the first refusal.
@@ -376,14 +388,16 @@ func (s *Server) sendAll(ctx context.Context, cam db.Camera, cmds []visca.Comman
 	if len(cmds) == 0 {
 		return nil
 	}
-	return s.pool.With(ctx, cam, func(c *visca.Client) error {
-		for _, cmd := range cmds {
-			if err := c.Do(ctx, cmd); err != nil {
-				return err
-			}
+	return s.pool.With(ctx, cam, func(c *visca.Client) error { return doAll(ctx, c, cmds) })
+}
+
+func doAll(ctx context.Context, c *visca.Client, cmds []visca.Command) error {
+	for _, cmd := range cmds {
+		if err := c.Do(ctx, cmd); err != nil {
+			return err
 		}
-		return nil
-	})
+	}
+	return nil
 }
 
 // storeShotImage reads a camera's exposure and white balance into its shot.
@@ -692,7 +706,7 @@ func (s *Server) registerBroadcasts(api huma.API) {
 					}
 				}
 			}
-			res := s.eachShot(ctx, shots, func(cam db.Camera, sh Shot) error { return s.recallShot(ctx, cam, sh) })
+			res := s.eachShot(ctx, shots, func(cam db.Camera, sh Shot, r *ShotResult) error { return s.recallShot(ctx, cam, sh, r) })
 			return &struct{ Body ButtonRun }{ButtonRun{Button: bt, Results: res}}, nil
 		})
 
@@ -704,7 +718,7 @@ func (s *Server) registerBroadcasts(api huma.API) {
 			if err != nil {
 				return nil, err
 			}
-			res := s.eachShot(ctx, bt.Shots, func(cam db.Camera, sh Shot) error { return s.storeShot(ctx, bt.ID, cam, sh) })
+			res := s.eachShot(ctx, bt.Shots, func(cam db.Camera, sh Shot, _ *ShotResult) error { return s.storeShot(ctx, bt.ID, cam, sh) })
 			if bt, err = s.loadButton(ctx, in.ID, in.BID); err != nil {
 				return nil, err
 			}

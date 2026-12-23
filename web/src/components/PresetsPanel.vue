@@ -10,8 +10,9 @@ import HoldFill from './HoldFill.vue'
 import type { CameraApi } from '@/lib/api'
 import { presetsKey, type Command } from '@/lib/useCommand'
 import { useLongPress } from '@/lib/useLongPress'
+import { presetKeyHeld, presetUsed } from '@/lib/usePresetKeys'
 import { confirmChanges } from '@/lib/confirmSetting'
-import { presetColumns, presetCount } from '@/lib/preferences'
+import { presetColumns, presetCount, presetOrder } from '@/lib/preferences'
 import { recallClass, selectedClass, storeClass, type LastAction } from '@/lib/buttonStyles'
 import type { PresetRecord } from '@/types'
 
@@ -26,8 +27,8 @@ const presets = useQuery({
 const known = computed(() => new Map((presets.data.value ?? []).map((p) => [p.number, p])))
 const refreshPresets = () => queryClient.invalidateQueries({ queryKey: presetsKey(props.slug) })
 
-// 1..N quick buttons, N from the Settings page's preset count.
-const quick = computed(() => Array.from({ length: presetCount.value }, (_, i) => i + 1))
+// 1..N quick buttons, N from the Settings page's preset count (keypad order for 9).
+const quick = computed(() => presetOrder(presetCount.value))
 // Set presets without a quick button, shown as chips.
 const others = computed(() =>
   (presets.data.value ?? []).filter((p) => p.number < 1 || p.number > presetCount.value),
@@ -95,6 +96,14 @@ async function clear() {
 
 // Quick buttons: click recalls, hold 2s stores.
 const press = useLongPress<number>()
+// The keypad keys (usePresetKeys) do the same; show their hold and result here too.
+const keyHeld = (p: number) => presetKeyHeld.value?.slug === props.slug && presetKeyHeld.value.n === p
+presetUsed.on(({ slug, n: p, action }) => {
+  if (slug !== props.slug) return
+  n.value = p
+  last.value = p
+  lastAction.value = action
+})
 </script>
 
 <template>
@@ -111,7 +120,7 @@ const press = useLongPress<number>()
         :title="describe(p)"
         v-bind="press.bind(p, { short: () => recall(p), long: () => storePreset(p) })"
       >
-        <HoldFill v-if="press.holding.value === p" />
+        <HoldFill v-if="press.holding.value === p || keyHeld(p)" />
         <span class="relative">{{ p }}</span>
         <!-- Set (as far as camops knows): a dot in the corner. -->
         <span

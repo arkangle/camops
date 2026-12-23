@@ -40,6 +40,11 @@ const cameraRows: Row[] = [
     action: 'Next / previous -/+ choice',
     note: 'Ctrl+= steps the "-/+ keys" dropdown forward (Zoom → Focus → Iris → … → B Gain → Zoom), Ctrl+- back; Ctrl++ and Ctrl+_ too. Replaces the browser\'s page zoom on these pages (Ctrl+0 still resets it). A held move stops. Works with Protect? on, since it changes no camera.',
   },
+  {
+    keys: ['Keypad 1–9'],
+    action: 'Recall / store a preset',
+    note: 'Tap to recall that preset; with 9 preset buttons (Settings) they are laid out like the keypad, 7 8 9 on top. Hold 2s to store the current position there instead (asking first if Confirm? is ticked). Keypad only, with Num Lock on or off: with it off, keypad 2/4/6/8 recall presets rather than pan. Not with Shift. On a broadcast they work the active camera\'s preset buttons in the Buttons card, so with Protect? a recall on the live camera waits until it\'s off program, like a click.',
+  },
 ]
 
 const switcherRows: Row[] = [
@@ -49,7 +54,7 @@ const switcherRows: Row[] = [
 ]
 
 const ruleRows: { rule: string; detail: string }[] = [
-  { rule: 'Allowed', detail: 'One character (letter, digit or symbol), or a function key F1–F12.' },
+  { rule: 'Allowed', detail: 'One character (letter, digit or symbol), or a function key F1–F12. A digit key is the top-row digit only: keypad digits recall presets and never select a camera.' },
   { rule: 'Case', detail: 'Letters are case-insensitive: W and w are the same key. Shift+1 types ! and is a different key from 1.' },
   { rule: 'Unique', detail: 'Each key is used by at most one camera in a broadcast.' },
   { rule: 'Reserved', detail: '- = + _ (zoom, focus, iris, shutter), f (focus), e (exposure), w (white balance), c a p (switcher), arrows and space.' },
@@ -140,7 +145,7 @@ const broadcasts = computed(() =>
       <p class="muted text-xs">
         With <span class="font-medium text-foreground">Protect?</span> ticked (Buttons card), while the active camera
         is live on the switcher, the camera keys (arrows, - +, f, e, w; not Ctrl+= or Ctrl+-) do nothing and its controls are disabled; a
-        move already running stops. Camera select keys and c, a, p still work. Button presses on the live camera wait
+        move already running stops. Camera select keys and c, a, p still work. Button presses (and keypad preset recalls) on the live camera wait
         until it's off program. "Live" comes from the switcher state, read at the Switcher Auto-Refresh Rate; a cut made
         in camops counts at once, but one made on the switcher itself is only seen at the next read (or Refresh).
       </p>

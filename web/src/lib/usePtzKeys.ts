@@ -26,6 +26,10 @@ export const ignored = (e: KeyboardEvent) =>
   (e.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable], [role="slider"], [role="dialog"]') !=
   null
 
+// Keypad digits recall presets (usePresetKeys), Num Lock on or off, so the
+// keypad's arrows (Num Lock off) don't pan. Its - and + still drive -/+.
+const numpadDigit = /^Numpad[0-9]$/
+
 /**
  * Keyboard control for a page's camera: hold an arrow key to pan/tilt; release
  * to stop. = (or +) and - (or _) drive what plusMinusTarget picks: hold to zoom
@@ -78,6 +82,7 @@ export function usePtzKeys(
     window,
     'keydown',
     (e: KeyboardEvent) => {
+      if (numpadDigit.test(e.code)) return
       const pan = panKeys[e.key]
       const dir = plusMinusKeys[e.key]
       const modeKey = modeKeys[e.key]

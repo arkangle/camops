@@ -19,6 +19,7 @@ import AdvancedPanel from '@/components/AdvancedPanel.vue'
 import { cameraApi, getCamera } from '@/lib/api'
 import { statusKey, useCommand } from '@/lib/useCommand'
 import { usePtzKeys } from '@/lib/usePtzKeys'
+import { cameraPresetActions, usePresetKeys } from '@/lib/usePresetKeys'
 import { statusRate } from '@/lib/statusRate'
 
 const props = defineProps<{ slug: string }>()
@@ -28,6 +29,8 @@ const api = computed(() => cameraApi(slug.value))
 const cmd = useCommand(slug, api)
 // Arrows pan/tilt and -/+ drive the chosen setting (zoom by default) on every tab.
 usePtzKeys(slug, api, cmd)
+// Keypad 1–9 recall (tap) or store (hold 2s) a preset.
+usePresetKeys(slug, cameraPresetActions(api, cmd))
 
 const camera = useQuery({ queryKey: computed(() => ['camera', slug.value]), queryFn: () => getCamera(slug.value) })
 

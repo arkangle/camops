@@ -8,7 +8,7 @@ import { computed, toRef } from 'vue'
 import { Button } from '@arkangle/govue-web/ui/button'
 import HoldFill from './HoldFill.vue'
 import { usePresets } from '@/lib/usePtzf'
-import { presetColumns, presetCount } from '@/lib/preferences'
+import { presetColumns, presetCount, presetOrder } from '@/lib/preferences'
 import { selectedClass, type LastAction } from '@/lib/buttonStyles'
 import type { PresetRecord } from '@/types'
 
@@ -25,7 +25,7 @@ const props = defineProps<{
   handlersFor: (n: number) => Record<string, unknown>
 }>()
 
-const quick = computed(() => Array.from({ length: presetCount.value }, (_, i) => i + 1))
+const quick = computed(() => presetOrder(presetCount.value))
 
 const presets = usePresets(toRef(() => props.slug))
 const known = computed(() => new Map((presets.data.value ?? []).map((p) => [p.number, p])))

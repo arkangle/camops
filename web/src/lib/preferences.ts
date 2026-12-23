@@ -16,6 +16,12 @@ export const presetCounts: readonly PresetCount[] = [9, 12, 16]
 export const presetCount = ref<PresetCount>(16)
 /** Columns for a preset grid, so rows and columns stay close: 3×3, 4×3, 4×4. */
 export const presetColumns = (n: PresetCount) => (n === 9 ? 3 : 4)
+/**
+ * The quick preset buttons in grid order. With 9 they sit like a keypad
+ * (7 8 9 / 4 5 6 / 1 2 3), matching the keypad keys; otherwise 1..N in rows.
+ */
+export const presetOrder = (n: PresetCount) =>
+  n === 9 ? [7, 8, 9, 4, 5, 6, 1, 2, 3] : Array.from({ length: n }, (_, i) => i + 1)
 
 function apply(p: Preferences) {
   panSpeed.value = p.pan_speed

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, toRef, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { Plus } from '@lucide/vue'
 import { confirm, errorMessage } from '@arkangle/govue-web'
@@ -14,12 +14,17 @@ import { cameraApi, deleteButton, orderButtons, recallButton, storeButton } from
 import { presetsKey, useLiveRefresh } from '@/lib/useCommand'
 import { ptzfParts } from '@/lib/statusParts'
 import { useLongPress } from '@/lib/useLongPress'
+import { presetKeyHeld, usePresetKeys } from '@/lib/usePresetKeys'
 import { useLiveGuard } from '@/lib/useLiveGuard'
 import { confirmChanges, fullPresets, includePresets, protectLive } from '@/lib/confirmSetting'
 import type { LastAction } from '@/lib/buttonStyles'
 import type { Broadcast, BroadcastButton, ButtonRun } from '@/types'
 
-const props = defineProps<{ broadcast: Broadcast }>()
+const props = defineProps<{
+  broadcast: Broadcast
+  /** The page's active camera: keypad 1–9 work its preset buttons. */
+  active: string
+}>()
 const queryClient = useQueryClient()
 const live = useLiveRefresh()
 
@@ -255,6 +260,15 @@ async function storePreset(slug: string, n: number) {
   if (ok) await presetOp(slug, n, 'store')
 }
 
+// Keypad 1–9 do what clicking (tap) or holding (2s) the active camera's preset
+// button does: the same highlight, Confirm? and Protect? queueing.
+usePresetKeys(toRef(() => props.active), {
+  recall: (slug, n) => presetOp(slug, n, 'recall'),
+  store: storePreset,
+})
+const presetHeld = (slug: string, n: number) =>
+  press.holding.value === presetKey(slug, n) || (presetKeyHeld.value?.slug === slug && presetKeyHeld.value.n === n)
+
 const presetHandlers = (slug: string) => (n: number) =>
   press.bind(presetKey(slug, n), { short: () => presetOp(slug, n, 'recall'), long: () => storePreset(slug, n) })
 
@@ -378,7 +392,7 @@ async function move(group: BroadcastButton[], i: number, by: number) {
             :full="fullPresets"
             :exclude="namedPresets(col.buttons)"
             :selected-for="(n) => presetSelection(col.camera.slug, n)"
-            :holding-for="(n) => press.holding.value === presetKey(col.camera.slug, n)"
+            :holding-for="(n) => presetHeld(col.camera.slug, n)"
             :busy-for="(n) => busy === presetKey(col.camera.slug, n)"
             :handlers-for="presetHandlers(col.camera.slug)"
           />

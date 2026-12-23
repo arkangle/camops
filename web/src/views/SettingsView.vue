@@ -48,7 +48,7 @@ function setPresetCount(n: PresetCount) {
                 {{ n }}
               </Button>
             </div>
-            <span class="muted text-xs">{{ presetColumns(presetCount) }} across × {{ presetCount / presetColumns(presetCount) }} rows</span>
+            <span class="muted text-xs">{{ presetColumns(presetCount) }} across × {{ presetCount / presetColumns(presetCount) }} rows{{ presetCount === 9 ? ", laid out like the keypad (7 8 9 on top)" : "" }}</span>
           </div>
           <p class="muted text-xs">
             How many preset buttons the camera page's Recall grid shows, and the broadcast's camera columns when Presets? and

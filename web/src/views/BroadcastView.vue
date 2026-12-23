@@ -81,13 +81,13 @@ const imageStatus = useQuery({
 })
 
 // Each camera's key (set on the Edit Broadcast page) selects it, unless
-// typing, in a dialog, or with Ctrl, Alt or Meta. A matched key's browser
+// typing, in a dialog, with Ctrl, Alt or Meta, or on the keypad (presets). A matched key's browser
 // action is cancelled, so F5 selects a camera instead of reloading.
 useEventListener(
   window,
   'keydown',
   (e: KeyboardEvent) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || ignored(e)) return
+    if (e.ctrlKey || e.metaKey || e.altKey || ignored(e) || e.code.startsWith('Numpad')) return
     const k = normalizeKey(e.key)
     const cam = k ? cameras.value.find((c) => c.key === k) : undefined
     if (!cam) return
@@ -138,7 +138,7 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
             :switcher-name="data.atem_switcher.name"
             :active="active"
           />
-          <ShotButtons :broadcast="data" />
+          <ShotButtons :broadcast="data" :active="active" />
 
           <!-- One tile per row on phones; wider screens fit as many ~15rem tiles as there is room for. -->
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">

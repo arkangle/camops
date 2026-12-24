@@ -57,7 +57,7 @@ const ruleRows: { rule: string; detail: string }[] = [
   { rule: 'Allowed', detail: 'One character (letter, digit or symbol), or a function key F1–F12. A digit key is the top-row digit only: keypad digits recall presets and never select a camera.' },
   { rule: 'Case', detail: 'Letters are case-insensitive: W and w are the same key. Shift+1 types ! and is a different key from 1.' },
   { rule: 'Unique', detail: 'Each key is used by at most one camera in a broadcast.' },
-  { rule: 'Reserved', detail: '- = + _ (zoom, focus, iris, shutter), f (focus), e (exposure), w (white balance), c a p (switcher), arrows and space.' },
+  { rule: 'Reserved', detail: '- = + _ (zoom, focus, iris, shutter), f (focus), e (exposure), w (white balance), c a p (switcher), v (Show/Hide Controls), arrows and space.' },
   { rule: 'Optional', detail: 'A camera without a key is selected by clicking its tile.' },
   { rule: 'Function keys', detail: 'Override the browser (F5 selects instead of reloading). F11 and F12 may still be taken by the browser or system first.' },
   { rule: 'Setting', detail: 'On the Edit Broadcast page: click a camera\'s Key box and press the key; Backspace or Delete clears it.' },
@@ -128,6 +128,13 @@ const broadcasts = computed(() =>
             <TableCell class="font-medium">Select a camera</TableCell>
             <TableCell class="muted text-xs whitespace-normal">
               Makes it the active camera. Its key shows on its tile; see the rules and each broadcast's keys below.
+            </TableCell>
+          </TableRow>
+          <TableRow>
+            <TableCell><kbd class="mr-1 rounded border px-1.5 font-mono text-xs">v</kbd></TableCell>
+            <TableCell class="font-medium">Show / Hide Controls</TableCell>
+            <TableCell class="muted text-xs whitespace-normal">
+              Toggles the active camera's controls below the tiles, like the button. Lower case only, not with Shift or Caps Lock.
             </TableCell>
           </TableRow>
           <TableRow v-for="r in switcherRows" :key="r.action">

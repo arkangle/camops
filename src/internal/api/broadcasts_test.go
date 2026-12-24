@@ -214,6 +214,7 @@ func TestBroadcastCameraKeys(t *testing.T) {
 		{"a": "e"},           // exposure mode
 		{"a": "w"},           // white balance
 		{"a": "p"},           // switcher preview
+		{"a": "v"},           // show/hide controls
 		{"a": "-"},           // zoom
 		{"a": " "},           // space
 		{"a": "ab"},          // two characters

@@ -14,6 +14,7 @@ export const reservedKeys: Record<string, string> = {
   c: "the switcher's Cut",
   a: "the switcher's Auto",
   p: "the switcher's Preview",
+  v: 'Show/Hide Controls',
 }
 
 const functionKey = /^[Ff]([1-9]|1[0-2])$/

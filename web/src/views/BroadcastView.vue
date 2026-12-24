@@ -98,6 +98,19 @@ useEventListener(
   { capture: true },
 )
 
+// v shows or hides the camera controls (lower case only, like c a p; not while held down).
+useEventListener(
+  window,
+  'keydown',
+  (e: KeyboardEvent) => {
+    if (e.key !== 'v' || e.ctrlKey || e.metaKey || e.altKey || ignored(e)) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (!e.repeat) showControls.value = !showControls.value
+  },
+  { capture: true },
+)
+
 // A tile's preset chip: make that camera active and recall the preset on it.
 async function recallPreset(slug: string, n: number) {
   active.value = slug
@@ -138,19 +151,25 @@ const refreshAll = () => queryClient.refetchQueries({ queryKey: ['ptzf'], type: 
             :switcher-name="data.atem_switcher.name"
             :active="active"
           />
-          <ShotButtons :broadcast="data" :active="active" />
-
-          <!-- One tile per row on phones; wider screens fit as many ~15rem tiles as there is room for. -->
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">
-            <CameraTile
-              v-for="c in data.cameras"
-              :key="c.slug"
-              :camera="c"
-              :shortcut="c.key"
-              :active="c.slug === active"
-              @select="active = c.slug"
-              @recall-preset="(n) => recallPreset(c.slug, n)"
-            />
+          <!-- The camera tiles: a column right of Buttons on wide screens (lg); a row below it that scrolls
+               sideways on medium ones (the padding keeps the active tile's ring from being clipped); a
+               full-width column below it on small ones. -->
+          <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
+            <div class="min-w-0 lg:flex-1">
+              <ShotButtons :broadcast="data" :active="active" />
+            </div>
+            <div class="flex flex-col gap-3 md:flex-row md:overflow-x-auto md:p-1 lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-visible lg:p-0">
+              <CameraTile
+                v-for="c in data.cameras"
+                :key="c.slug"
+                class="md:w-60 md:shrink-0 lg:w-auto"
+                :camera="c"
+                :shortcut="c.key"
+                :active="c.slug === active"
+                @select="active = c.slug"
+                @recall-preset="(n) => recallPreset(c.slug, n)"
+              />
+            </div>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
